@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New Tab</title>
+<style>
+  :root {
+    --bg: #07080d;
+    --tile: rgba(22, 25, 36, 0.88);
+    --tile-hover: rgba(34, 39, 56, 0.94);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #e8eaf0;
+    --muted: #8a8fa3;
+    --accent: #7aa2ff;
+    --danger: #ff6b7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
+  body {
+    font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+  }
+  #bg {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
+    z-index: 0;
+  }
+
+  /* ---------- Favorites row ---------- */
+  .bar {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; gap: 16px;
+    max-width: min(920px, calc(100vw - 32px));
+  }
+  #favs {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
+    margin: 0; padding: 0; list-style: none;
+  }
+  #favs:empty { display: none; }
+
+  .fav { position: relative; }
+  .fav a {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    width: 96px; padding: 14px 8px 10px;
+    border-radius: 14px;
+    background: var(--tile);
+    border: 1px solid var(--border);
+    color: var(--text); text-decoration: none;
+    transition: background-color .15s, transform .15s;
+  }
+  .fav a:hover, .fav a:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; }
+  .fav img, .fav .letter {
+    width: 32px; height: 32px; border-radius: 8px;
+  }
+  .fav .letter {
+    display: grid; place-items: center;
+    background: #1d2233; color: var(--accent);
+    font-weight: 600; font-size: 16px;
+  }
+  .fav .name {
+    max-width: 100%;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* Edit / remove controls appear on hover */
+  .fav .ctl {
+    position: absolute; top: 4px;
+    width: 22px; height: 22px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.55); color: var(--muted);
+    cursor: pointer; opacity: 0;
+    transition: opacity .15s, color .15s;
+  }
+  .fav .ctl svg { width: 12px; height: 12px; }
+  .fav .edit { left: 4px; }
+  .fav .del { right: 4px; }
+  .fav:hover .ctl, .fav:focus-within .ctl { opacity: 1; }
+  .fav .edit:hover { color: var(--accent); }
+  .fav .del:hover { color: var(--danger); }
+
+  #add {
+    flex: none;
+    width: 48px; height: 48px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    border: 1px dashed rgba(255, 255, 255, 0.25);
+    background: transparent; color: var(--muted);
+    cursor: pointer;
+    transition: color .15s, border-color .15s, background-color .15s;
+  }
+  #add:hover, #add:focus-visible { color: var(--text); border-color: var(--accent); background: var(--tile); outline: none; }
+  #add svg { width: 20px; height: 20px; }
+
+  /* ---------- Dialog ---------- */
+  dialog {
+    width: min(360px, calc(100vw - 32px));
+    padding: 20px;
+    border: 1px solid var(--border); border-radius: 14px;
+    background: #11131c; color: var(--text);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  dialog h2 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+  dialog label { display: block; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
+  dialog input {
+    display: block; width: 100%; margin-top: 4px; padding: 9px 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: #0a0c13; color: var(--text); font: inherit; font-size: 13px;
+  }
+  dialog input:focus { outline: none; border-color: var(--accent); }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  .actions .spacer { flex: 1; }
+  .btn {
+    padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+    background: transparent; color: var(--text); font: inherit; cursor: pointer;
+  }
+  .btn:hover { background: var(--tile); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0a0c13; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.danger { color: var(--danger); }
+  .btn[hidden] { display: none; }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<main class="bar">
+  <ul id="favs" aria-label="Favorites"></ul>
+  <button id="add" type="button" title="Add favorite" aria-label="Add favorite">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</main>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlg-title">Add favorite</h2>
+    <label>Name
+      <input id="f-title" name="title" autocomplete="off" placeholder="Optional">
+    </label>
+    <label>URL
+      <input id="f-url" name="url" required autocomplete="off" placeholder="example.com">
+    </label>
+    <div class="actions">
+      <button type="button" class="btn danger" id="f-delete" hidden>Remove</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" id="f-cancel">Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="favorites.js"></script>
+<script src="particles.js"></script>
+</body>
+</html>
