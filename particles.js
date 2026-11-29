@@ -11,9 +11,15 @@
   const canvas = document.getElementById('bg');
   const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
 
-  const BG = '#07080d';
-  const DOT = 'rgba(170, 190, 255, 0.8)';
-  const LINK_RGB = '122, 162, 255';
+  // Colors come from CSS custom properties so they follow the page theme.
+  let BG, DOT, LINK_RGB, LINK_ALPHA;
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    BG = cs.getPropertyValue('--bg').trim() || '#07080d';
+    DOT = cs.getPropertyValue('--particle').trim() || 'rgba(170, 190, 255, 0.8)';
+    LINK_RGB = cs.getPropertyValue('--link-rgb').trim() || '122, 162, 255';
+    LINK_ALPHA = parseFloat(cs.getPropertyValue('--link-alpha')) || 0.22;
+  }
   const LINK_DIST = 130;
   const LINK_DIST2 = LINK_DIST * LINK_DIST;
   const BUCKETS = 5;
@@ -88,7 +94,7 @@
     for (let b = 0; b < BUCKETS; b++) {
       const list = buckets[b];
       if (!list.length) continue;
-      ctx.strokeStyle = `rgba(${LINK_RGB}, ${((b + 1) / BUCKETS) * 0.22})`;
+      ctx.strokeStyle = `rgba(${LINK_RGB}, ${((b + 1) / BUCKETS) * LINK_ALPHA})`;
       ctx.beginPath();
       for (let k = 0; k < list.length; k += 2) {
         const i = list[k], j = list[k + 1];
@@ -135,6 +141,11 @@
     document.hidden ? stop() : start();
   });
 
+  const retheme = () => { readTheme(); draw(); };
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', retheme);
+  if (window.Starp) Starp.onSettings((s, prev) => { if (s.theme !== prev.theme) retheme(); });
+
+  readTheme();
   init();
   draw();
   start();

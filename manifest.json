@@ -1,10 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Starp — Start Page",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A fast, minimal new tab page with your favorites over an animated particle background.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
-  "permissions": ["storage", "favicon"]
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage", "favicon"],
+  "optional_host_permissions": ["<all_urls>"]
 }

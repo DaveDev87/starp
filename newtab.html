@@ -1,20 +1,85 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-size="medium" data-style="label">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New Tab</title>
+<!-- Blocking on purpose: applies theme/size/style before first paint. Tiny. -->
+<script src="settings.js"></script>
 <style>
+  /* ---------- Theme tokens ---------- */
   :root {
+    color-scheme: dark;
     --bg: #07080d;
+    --particle: rgba(170, 190, 255, 0.8);
+    --link-rgb: 122, 162, 255;
+    --link-alpha: 0.22;
     --tile: rgba(22, 25, 36, 0.88);
     --tile-hover: rgba(34, 39, 56, 0.94);
+    --thumb-bg: #161a27;
     --border: rgba(255, 255, 255, 0.10);
     --text: #e8eaf0;
     --muted: #8a8fa3;
     --accent: #7aa2ff;
+    --on-accent: #0a0c13;
     --danger: #ff6b7a;
+    --surface: #11131c;
+    --input-bg: #0a0c13;
+    --ctl-bg: rgba(0, 0, 0, 0.55);
+    --letter-bg: #1d2233;
+    --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef1f8;
+    --particle: rgba(55, 75, 140, 0.55);
+    --link-rgb: 70, 100, 190;
+    --link-alpha: 0.28;
+    --tile: rgba(255, 255, 255, 0.9);
+    --tile-hover: #ffffff;
+    --thumb-bg: #e3e8f3;
+    --border: rgba(20, 30, 60, 0.10);
+    --text: #1a1d29;
+    --muted: #5d6478;
+    --accent: #3a66e8;
+    --on-accent: #ffffff;
+    --danger: #d93a4b;
+    --surface: #ffffff;
+    --input-bg: #f4f6fb;
+    --ctl-bg: rgba(255, 255, 255, 0.9);
+    --letter-bg: #e3e9fb;
+    --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
+  }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme="auto"] {
+      color-scheme: light;
+      --bg: #eef1f8;
+      --particle: rgba(55, 75, 140, 0.55);
+      --link-rgb: 70, 100, 190;
+      --link-alpha: 0.28;
+      --tile: rgba(255, 255, 255, 0.9);
+      --tile-hover: #ffffff;
+      --thumb-bg: #e3e8f3;
+      --border: rgba(20, 30, 60, 0.10);
+      --text: #1a1d29;
+      --muted: #5d6478;
+      --accent: #3a66e8;
+      --on-accent: #ffffff;
+      --danger: #d93a4b;
+      --surface: #ffffff;
+      --input-bg: #f4f6fb;
+      --ctl-bg: rgba(255, 255, 255, 0.9);
+      --letter-bg: #e3e9fb;
+      --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
+    }
+  }
+
+  /* ---------- Size tokens ---------- */
+  :root                     { --icon: 32px; --tile-w: 96px;  --card-w: 190px; }
+  :root[data-size="small"]  { --icon: 24px; --tile-w: 80px;  --card-w: 150px; }
+  :root[data-size="big"]    { --icon: 48px; --tile-w: 116px; --card-w: 230px; }
+  :root[data-size="xl"]     { --icon: 64px; --tile-w: 136px; --card-w: 280px; }
+
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
   body {
@@ -34,7 +99,10 @@
   .bar {
     position: relative; z-index: 1;
     display: flex; align-items: center; gap: 16px;
-    max-width: min(920px, calc(100vw - 32px));
+    max-width: min(1100px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    padding: 12px;
   }
   #favs {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
@@ -45,26 +113,47 @@
   .fav { position: relative; }
   .fav a {
     display: flex; flex-direction: column; align-items: center; gap: 8px;
-    width: 96px; padding: 14px 8px 10px;
+    width: var(--tile-w); padding: 14px 8px 10px;
     border-radius: 14px;
     background: var(--tile);
     border: 1px solid var(--border);
     color: var(--text); text-decoration: none;
-    transition: background-color .15s, transform .15s;
+    transition: background-color .15s, transform .15s, box-shadow .15s;
   }
-  .fav a:hover, .fav a:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; }
-  .fav img, .fav .letter {
-    width: 32px; height: 32px; border-radius: 8px;
-  }
+  .fav a:hover, .fav a:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; box-shadow: var(--shadow); }
+  .fav .ico { width: var(--icon); height: var(--icon); border-radius: 8px; }
   .fav .letter {
     display: grid; place-items: center;
-    background: #1d2233; color: var(--accent);
-    font-weight: 600; font-size: 16px;
+    background: var(--letter-bg); color: var(--accent);
+    font-weight: 600; font-size: calc(var(--icon) * 0.5);
   }
   .fav .name {
     max-width: 100%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+
+  /* Icon only */
+  [data-style="icon"] .fav a { width: auto; padding: calc(var(--icon) * 0.45 + 4px); }
+  [data-style="icon"] .fav .name { display: none; }
+
+  /* Preview cards */
+  [data-style="preview"] .fav a {
+    width: var(--card-w); padding: 0; gap: 0;
+    align-items: stretch; overflow: hidden;
+  }
+  .fav .thumb {
+    aspect-ratio: 16 / 10;
+    display: grid; place-items: center;
+    background: var(--thumb-bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .fav .shot { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fav .bigfav { width: calc(var(--icon) * 1.25); height: calc(var(--icon) * 1.25); border-radius: 10px; }
+  .fav .meta {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; min-width: 0;
+  }
+  .fav .smallfav { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; }
 
   /* Edit / remove controls appear on hover */
   .fav .ctl {
@@ -72,44 +161,80 @@
     width: 22px; height: 22px; padding: 0;
     display: grid; place-items: center;
     border: 0; border-radius: 6px;
-    background: rgba(0, 0, 0, 0.55); color: var(--muted);
+    background: var(--ctl-bg); color: var(--muted);
     cursor: pointer; opacity: 0;
     transition: opacity .15s, color .15s;
   }
   .fav .ctl svg { width: 12px; height: 12px; }
   .fav .edit { left: 4px; }
-  .fav .del { right: 4px; }
+  .fav .delete { right: 4px; }
   .fav:hover .ctl, .fav:focus-within .ctl { opacity: 1; }
   .fav .edit:hover { color: var(--accent); }
-  .fav .del:hover { color: var(--danger); }
+  .fav .delete:hover { color: var(--danger); }
 
-  #add {
+  .round-btn {
     flex: none;
-    width: 48px; height: 48px;
     display: grid; place-items: center;
     border-radius: 50%;
-    border: 1px dashed rgba(255, 255, 255, 0.25);
     background: transparent; color: var(--muted);
     cursor: pointer;
     transition: color .15s, border-color .15s, background-color .15s;
   }
-  #add:hover, #add:focus-visible { color: var(--text); border-color: var(--accent); background: var(--tile); outline: none; }
+  .round-btn:hover, .round-btn:focus-visible { color: var(--text); border-color: var(--accent); background: var(--tile); outline: none; }
+  #add { width: 48px; height: 48px; border: 1px dashed var(--muted); }
   #add svg { width: 20px; height: 20px; }
+
+  /* ---------- Settings ---------- */
+  #gear {
+    position: fixed; right: 16px; bottom: 16px; z-index: 2;
+    width: 40px; height: 40px; border: 1px solid transparent;
+  }
+  #gear svg { width: 20px; height: 20px; }
+  #settings {
+    position: fixed; inset: auto 16px 68px auto; margin: 0;
+    width: min(320px, calc(100vw - 32px));
+    padding: 18px;
+    border: 1px solid var(--border); border-radius: 14px;
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow);
+  }
+  #settings h2 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+  .group { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+  .group legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+  .seg {
+    display: flex; padding: 3px; gap: 2px;
+    border-radius: 9px; background: var(--input-bg); border: 1px solid var(--border);
+  }
+  .seg label { flex: 1; position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span {
+    display: block; padding: 6px 4px; border-radius: 6px;
+    text-align: center; font-size: 12px; color: var(--muted);
+    white-space: nowrap;
+    transition: background-color .15s, color .15s;
+  }
+  .seg label:hover span { color: var(--text); }
+  .seg input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 0; font-size: 12px; color: var(--muted); }
+  .hint[hidden], .hint button[hidden] { display: none; }
+  .hint span { flex: 1; }
 
   /* ---------- Dialog ---------- */
   dialog {
     width: min(360px, calc(100vw - 32px));
     padding: 20px;
     border: 1px solid var(--border); border-radius: 14px;
-    background: #11131c; color: var(--text);
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow);
   }
-  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
   dialog h2 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
   dialog label { display: block; margin-bottom: 12px; color: var(--muted); font-size: 12px; }
   dialog input {
     display: block; width: 100%; margin-top: 4px; padding: 9px 10px;
     border: 1px solid var(--border); border-radius: 8px;
-    background: #0a0c13; color: var(--text); font: inherit; font-size: 13px;
+    background: var(--input-bg); color: var(--text); font: inherit; font-size: 13px;
   }
   dialog input:focus { outline: none; border-color: var(--accent); }
   .actions { display: flex; gap: 8px; margin-top: 18px; }
@@ -118,8 +243,9 @@
     padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
     background: transparent; color: var(--text); font: inherit; cursor: pointer;
   }
-  .btn:hover { background: var(--tile); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #0a0c13; font-weight: 600; }
+  .btn:hover { background: var(--tile-hover); }
+  .btn.small { padding: 4px 10px; font-size: 12px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .btn.primary:hover { filter: brightness(1.1); }
   .btn.danger { color: var(--danger); }
   .btn[hidden] { display: none; }
@@ -130,10 +256,47 @@
 
 <main class="bar">
   <ul id="favs" aria-label="Favorites"></ul>
-  <button id="add" type="button" title="Add favorite" aria-label="Add favorite">
+  <button id="add" class="round-btn" type="button" title="Add favorite" aria-label="Add favorite">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
   </button>
 </main>
+
+<button id="gear" class="round-btn" type="button" popovertarget="settings" title="Settings" aria-label="Settings">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+</button>
+
+<div id="settings" popover>
+  <h2>Settings</h2>
+  <fieldset class="group">
+    <legend>Appearance</legend>
+    <div class="seg">
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="group">
+    <legend>Icon size</legend>
+    <div class="seg">
+      <label><input type="radio" name="size" value="small"><span>Small</span></label>
+      <label><input type="radio" name="size" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="size" value="big"><span>Big</span></label>
+      <label><input type="radio" name="size" value="xl"><span>Extra big</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="group">
+    <legend>Shortcut style</legend>
+    <div class="seg">
+      <label><input type="radio" name="style" value="icon"><span>Icon</span></label>
+      <label><input type="radio" name="style" value="label"><span>Icon + label</span></label>
+      <label><input type="radio" name="style" value="preview"><span>Preview</span></label>
+    </div>
+  </fieldset>
+  <p class="hint" id="preview-hint" hidden>
+    <span>Previews are captured when you visit each favorite.</span>
+    <button type="button" class="btn small" id="preview-allow" hidden>Allow</button>
+  </p>
+</div>
 
 <dialog id="dlg">
   <form id="form" method="dialog">
@@ -154,6 +317,7 @@
 </dialog>
 
 <script src="favorites.js"></script>
+<script src="panel.js"></script>
 <script src="particles.js"></script>
 </body>
 </html>
