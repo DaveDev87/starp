@@ -16,7 +16,8 @@
   // Page previews need host access so the background worker can capture
   // favorite pages. It's an optional permission, requested only for this style.
   async function updateHint() {
-    if (Starp.settings.style !== 'preview') { hint.hidden = true; return; }
+    const { favStyle, tileStyle } = Starp.settings;
+    if (favStyle !== 'preview' && tileStyle !== 'preview') { hint.hidden = true; return; }
     hint.hidden = false;
     if (!Starp.hasChrome) { allowBtn.hidden = true; return; }
     const granted = await chrome.permissions.contains(PREVIEW_PERM).catch(() => false);
@@ -35,7 +36,7 @@
   panel.addEventListener('change', (e) => {
     const input = e.target;
     if (input.type !== 'radio') return;
-    if (input.name === 'style' && input.value === 'preview') requestPreviewAccess();
+    if (input.value === 'preview') requestPreviewAccess();
     Starp.setSetting(input.name, input.value);
   });
 

@@ -31,9 +31,13 @@ function match(favorites, url) {
 }
 
 async function maybeCapture(tab) {
-  const { settings, favorites } = await chrome.storage.sync.get(['settings', 'favorites']);
-  if (settings?.style !== 'preview' || !Array.isArray(favorites)) return;
-  const shortcuts = favorites.flatMap((x) => (x && x.type === 'folder' && Array.isArray(x.items) ? x.items : [x]));
+  const { settings, favorites, tiles } = await chrome.storage.sync.get(['settings', 'favorites', 'tiles']);
+  if (settings?.favStyle !== 'preview' && settings?.tileStyle !== 'preview') return;
+  const items = (x) => (x && Array.isArray(x.items) ? x.items : [x]); // tiles (and legacy folders) hold items
+  const shortcuts = [
+    ...(Array.isArray(favorites) ? favorites.flatMap(items) : []),
+    ...(Array.isArray(tiles) ? tiles.flatMap(items) : []),
+  ];
   const fav = match(shortcuts, tab.url);
   if (!fav) return;
 

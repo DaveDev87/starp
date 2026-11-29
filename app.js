@@ -1,0 +1,604 @@
+// Tiles and favorites — two fully separate collections.
+//
+//   favorites: shortcut[]                        (row 2)
+//   tiles:     { id, title, items: shortcut[] }[] (row 1)
+//   shortcut:  { id, title, url }
+//
+// A tile shows its title on top and a grid of directly clickable icons; clicking
+// the tile itself (title, background or "+N") opens the tile view to manage it.
+// Drag & drop: favorites reorder among favorites, tiles among tiles, and tile
+// items within / between tiles. Nothing crosses between the two rows.
+(() => {
+  'use strict';
+
+  const { hasChrome } = Starp;
+  const FKEY = 'favorites';
+  const TKEY = 'tiles';
+  const THUMB = (id) => 'thumb:' + id;
+
+  const $ = (id) => document.getElementById(id);
+  const favList = $('favs');
+  const tileList = $('tiles');
+  const addFavBtn = $('add-fav');
+  const addTileBtn = $('add-tile');
+  // Shortcut dialog
+  const dlg = $('dlg');
+  const form = $('form');
+  const dlgTitle = $('dlg-title');
+  const fTitle = $('f-title');
+  const fUrl = $('f-url');
+  const fDelete = $('f-delete');
+  const fCancel = $('f-cancel');
+  // Tile view
+  const tdlg = $('tdlg');
+  const tdTitle = $('td-title');
+  const tdList = $('td-items');
+  const tdAdd = $('td-add');
+  const tdClose = $('td-close');
+  const tdDelete = $('td-delete');
+
+  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+  const ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  let favs = [];
+  let tiles = [];
+  let thumbs = {};        // shortcut id -> data URL (preview style)
+  let editing = null;     // { id } when editing, { tileId|null } when adding
+  let openTileId = null;  // tile shown in the tile view
+  let drag = null;        // { kind: 'fav'|'tile'|'item', id, drop }
+
+  // ---------- Model ----------
+  function isShortcut(x) {
+    return !!x && typeof x.id === 'string' && typeof x.url === 'string' && x.type !== 'folder';
+  }
+
+  function cleanShortcuts(v) {
+    return Array.isArray(v)
+      ? v.filter(isShortcut).map(({ id, title, url }) => ({ id, title: String(title || ''), url }))
+      : [];
+  }
+
+  function cleanTiles(v) {
+    return Array.isArray(v)
+      ? v.filter((t) => t && typeof t.id === 'string')
+        .map((t) => ({ id: t.id, title: String(t.title || 'Tile'), items: cleanShortcuts(t.items) }))
+      : [];
+  }
+
+  // Before v1.3, folders lived inside the favorites list. Split them out.
+  function splitLegacy(v) {
+    const plain = [], folders = [];
+    if (Array.isArray(v)) for (const x of v) (x && x.type === 'folder' ? folders : plain).push(x);
+    return { favs: cleanShortcuts(plain), folders: cleanTiles(folders) };
+  }
+
+  function adoptFolders(folders) {
+    for (const f of folders) if (!tiles.some((t) => t.id === f.id)) tiles.push(f);
+  }
+
+  {
+    const legacy = splitLegacy(Starp.read(FKEY, []));
+    favs = legacy.favs;
+    tiles = cleanTiles(Starp.read(TKEY, []));
+    if (legacy.folders.length) {
+      adoptFolders(legacy.folders);
+      Starp.write(FKEY, favs);
+      Starp.write(TKEY, tiles);
+    }
+  }
+
+  const findIn = (arr, id) => {
+    const index = arr.findIndex((x) => x.id === id);
+    return index < 0 ? null : { item: arr[index], arr, index };
+  };
+  const findFav = (id) => findIn(favs, id);
+  const findTile = (id) => findIn(tiles, id);
+  function findItem(id) {
+    for (const tile of tiles) {
+      const l = findIn(tile.items, id);
+      if (l) return { ...l, tile };
+    }
+    return null;
+  }
+  const findShortcut = (id) => findFav(id) || findItem(id);
+  const allShortcuts = () => [...favs, ...tiles.flatMap((t) => t.items)];
+  const uuid = () => crypto.randomUUID();
+
+  function insert(arr, item, target, pos) {
+    const idx = target ? arr.findIndex((x) => x.id === target) : -1;
+    if (idx < 0) arr.push(item);
+    else arr.splice(pos === 'after' ? idx + 1 : idx, 0, item);
+  }
+
+  // Persist what changed and re-render.
+  function commit(which) {
+    if (which !== 'tiles') Starp.write(FKEY, favs);
+    if (which !== 'favs') Starp.write(TKEY, tiles);
+    renderAll();
+  }
+
+  // ---------- Helpers ----------
+  function el(tag, cls) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    return n;
+  }
+
+  function normalizeUrl(raw) {
+    let s = raw.trim();
+    if (!s) return null;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s;
+    try { return new URL(s).href; } catch { return null; }
+  }
+
+  function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; }
+  }
+
+  const labelOf = (f) => f.title || hostOf(f.url);
+
+  function faviconUrl(pageUrl) {
+    // Chrome's built-in favicon cache: local, no network request.
+    const u = new URL(chrome.runtime.getURL('/_favicon/'));
+    u.searchParams.set('pageUrl', pageUrl);
+    u.searchParams.set('size', '64');
+    return u.href;
+  }
+
+  function iconEl(f, name, cls) {
+    if (hasChrome) {
+      const img = el('img', cls);
+      img.src = faviconUrl(f.url);
+      img.alt = '';
+      img.decoding = 'async';
+      img.draggable = false;
+      return img;
+    }
+    const letter = el('span', cls + ' letter');
+    letter.textContent = name.charAt(0).toUpperCase();
+    return letter;
+  }
+
+  function shotEl(src) {
+    const img = el('img', 'shot');
+    img.src = src;
+    img.alt = '';
+    img.decoding = 'async';
+    img.draggable = false;
+    return img;
+  }
+
+  function ctl(cls, action, title, name, svg) {
+    const b = el('button', 'ctl ' + cls);
+    b.type = 'button';
+    b.dataset.action = action;
+    b.title = title;
+    b.setAttribute('aria-label', `${title} ${name}`);
+    b.innerHTML = svg;
+    return b;
+  }
+
+  // ---------- Rendering ----------
+  // A shortcut tile (favorites row and tile view).
+  function shortcutEl(f, style) {
+    const name = labelOf(f);
+    const li = el('li', 'fav');
+    li.dataset.id = f.id;
+
+    const a = el('a', 'tile');
+    a.href = f.url;
+    a.title = `${name}\n${f.url}`;
+    a.setAttribute('aria-label', name);
+
+    const nameEl = el('span', 'name');
+    nameEl.textContent = name;
+
+    if (style === 'preview') {
+      const thumb = el('div', 'thumb');
+      thumb.append(thumbs[f.id] ? shotEl(thumbs[f.id]) : iconEl(f, name, 'bigfav'));
+      const meta = el('div', 'meta');
+      meta.append(iconEl(f, name, 'smallfav'), nameEl);
+      a.append(thumb, meta);
+    } else {
+      a.append(iconEl(f, name, 'ico'), nameEl);
+    }
+
+    li.append(a, ctl('edit', 'edit', 'Edit', name, ICON_EDIT), ctl('delete', 'delete', 'Remove', name, ICON_DEL));
+    return li;
+  }
+
+  // One directly clickable icon inside a tile card.
+  function cellEl(f, style) {
+    const name = labelOf(f);
+    const a = el('a', 'cell');
+    a.href = f.url;
+    a.dataset.id = f.id;
+    a.title = `${name}\n${f.url}`;
+    a.setAttribute('aria-label', name);
+    if (style === 'preview') {
+      const th = el('span', 'cthumb');
+      th.append(thumbs[f.id] ? shotEl(thumbs[f.id]) : iconEl(f, name, 'cico'));
+      a.append(th);
+    } else {
+      a.append(iconEl(f, name, 'cico'));
+    }
+    if (style !== 'icon') {
+      const l = el('span', 'clabel');
+      l.textContent = name;
+      a.append(l);
+    }
+    return a;
+  }
+
+  function tileEl(t) {
+    const { tileStyle, tileGrid } = Starp.settings;
+    const cap = Number(tileGrid) ** 2;
+    const li = el('li', 'fav tilecard');
+    li.dataset.id = t.id;
+
+    const card = el('div', 'tcard');
+    card.draggable = true;
+    card.dataset.action = 'open';
+
+    const head = el('div', 'thead');
+    const title = el('button', 'ttitle');
+    title.type = 'button';
+    title.dataset.action = 'open';
+    title.textContent = t.title;
+    title.setAttribute('aria-label', `Open tile ${t.title}`);
+    const count = el('span', 'tcount');
+    count.textContent = String(t.items.length);
+    head.append(title, count);
+
+    const grid = el('div', 'tgrid');
+    const n = t.items.length;
+    const shown = n > cap ? cap - 1 : n;
+    for (let i = 0; i < shown; i++) grid.append(cellEl(t.items[i], tileStyle));
+    if (n > cap) {
+      const more = el('button', 'cell more');
+      more.type = 'button';
+      more.dataset.action = 'open';
+      more.setAttribute('aria-label', `Show all ${n} in ${t.title}`);
+      const box = el('span', tileStyle === 'preview' ? 'cthumb' : 'cico');
+      box.textContent = '+' + (n - shown);
+      more.append(box);
+      grid.append(more);
+    } else {
+      for (let i = n; i < cap; i++) grid.append(el('span', 'cell empty'));
+    }
+
+    card.append(head, grid);
+    li.append(card,
+      ctl('edit', 'open', 'Edit tile', t.title, ICON_EDIT),
+      ctl('delete', 'delete-tile', 'Delete tile', t.title, ICON_DEL));
+    return li;
+  }
+
+  function renderFavs() {
+    const style = Starp.settings.favStyle;
+    favList.className = 'fav-list style-' + style;
+    favList.replaceChildren(...favs.map((f) => shortcutEl(f, style)));
+  }
+
+  function renderTiles() {
+    tileList.className = 'tile-list style-' + Starp.settings.tileStyle;
+    tileList.replaceChildren(...tiles.map(tileEl));
+  }
+
+  function renderTileView() {
+    const t = openTileId && findTile(openTileId)?.item;
+    if (!t) { if (tdlg.open) tdlg.close(); return; }
+    if (document.activeElement !== tdTitle) tdTitle.value = t.title;
+    const style = Starp.settings.tileStyle;
+    tdList.className = 'fav-list style-' + style;
+    tdList.replaceChildren(...t.items.map((f) => shortcutEl(f, style)));
+  }
+
+  function renderAll() {
+    renderTiles();
+    renderFavs();
+    if (openTileId) renderTileView();
+  }
+
+  // ---------- Preview thumbnails (captured by background.js) ----------
+  const anyPreview = () => Starp.settings.favStyle === 'preview' || Starp.settings.tileStyle === 'preview';
+
+  function loadThumbs() {
+    if (!hasChrome || !anyPreview()) return;
+    const ids = allShortcuts().map((f) => f.id);
+    if (!ids.length) return;
+    chrome.storage.local.get(ids.map(THUMB)).then((r) => {
+      let changed = false;
+      for (const id of ids) {
+        const src = r[THUMB(id)]?.src;
+        if (src && thumbs[id] !== src) { thumbs[id] = src; changed = true; }
+      }
+      if (changed) renderAll();
+    }).catch(() => {});
+  }
+
+  function dropThumb(id) {
+    delete thumbs[id];
+    if (hasChrome) chrome.storage.local.remove(THUMB(id)).catch(() => {});
+  }
+
+  // ---------- Actions ----------
+  function removeShortcut(id) {
+    const l = findShortcut(id);
+    if (!l) return;
+    l.arr.splice(l.index, 1);
+    dropThumb(id);
+    commit(l.tile ? 'tiles' : 'favs');
+  }
+
+  function deleteTile(id) {
+    const l = findTile(id);
+    if (!l) return;
+    const n = l.item.items.length;
+    if (n && !confirm(`Delete tile "${l.item.title}" and its ${n} shortcut${n === 1 ? '' : 's'}?`)) return;
+    tiles.splice(l.index, 1);
+    for (const s of l.item.items) dropThumb(s.id);
+    commit('tiles');
+  }
+
+  function openTile(id, rename) {
+    if (!findTile(id)) return;
+    openTileId = id;
+    renderTileView();
+    if (!tdlg.open) tdlg.showModal();
+    if (rename) { tdTitle.focus(); tdTitle.select(); }
+  }
+
+  function move({ kind, id }, { target, pos, tileId }) {
+    if (pos === 'none' || target === id) return;
+    if (kind === 'fav') {
+      const l = findFav(id);
+      if (!l) return;
+      favs.splice(l.index, 1);
+      insert(favs, l.item, target, pos);
+      commit('favs');
+    } else if (kind === 'tile') {
+      const l = findTile(id);
+      if (!l) return;
+      tiles.splice(l.index, 1);
+      insert(tiles, l.item, target, pos);
+      commit('tiles');
+    } else {
+      const l = findItem(id);
+      if (!l) return;
+      l.arr.splice(l.index, 1);
+      const dest = findTile(tileId)?.item || l.tile;
+      insert(dest.items, l.item, pos === 'into' ? null : target, pos);
+      commit('tiles');
+    }
+  }
+
+  // ---------- Clicks ----------
+  function onShortcutClick(e) {
+    const act = e.target.closest('[data-action]');
+    const id = act?.closest('.fav')?.dataset.id;
+    if (!id) return;
+    if (act.dataset.action === 'edit') openDialog(findShortcut(id)?.item);
+    else if (act.dataset.action === 'delete') removeShortcut(id);
+  }
+  favList.addEventListener('click', onShortcutClick);
+  tdList.addEventListener('click', onShortcutClick);
+
+  tileList.addEventListener('click', (e) => {
+    if (e.target.closest('a.cell')) return; // icons open their site directly
+    const act = e.target.closest('[data-action]');
+    const id = act?.closest('.fav')?.dataset.id;
+    if (!id) return;
+    if (act.dataset.action === 'open') openTile(id);
+    else if (act.dataset.action === 'delete-tile') deleteTile(id);
+  });
+
+  addFavBtn.addEventListener('click', () => openDialog(null, null));
+  addTileBtn.addEventListener('click', () => {
+    const t = { id: uuid(), title: 'New tile', items: [] };
+    tiles.push(t);
+    commit('tiles');
+    openTile(t.id, true);
+  });
+
+  // ---------- Drag & drop ----------
+  let indicator = { el: null, cls: null };
+  function setIndicator(node, pos) {
+    const cls = node && (pos === 'before' || pos === 'after' || pos === 'into') ? 'drop-' + pos : null;
+    if (indicator.el === node && indicator.cls === cls) return;
+    if (indicator.el && indicator.cls) indicator.el.classList.remove(indicator.cls);
+    indicator = { el: node, cls };
+    if (node && cls) node.classList.add(cls);
+  }
+
+  function endDrag() {
+    setIndicator(null);
+    for (const n of document.querySelectorAll('.dragging')) n.classList.remove('dragging');
+    document.documentElement.classList.remove('is-dragging');
+    drag = null;
+  }
+
+  const SOURCES = '.cell[data-id], #favs > .fav > .tile, #tiles > .fav > .tcard, #td-items > .fav > .tile';
+
+  document.addEventListener('dragstart', (e) => {
+    const src = e.target.closest?.(SOURCES);
+    if (!src) return;
+    let kind, id;
+    if (src.classList.contains('cell')) { kind = 'item'; id = src.dataset.id; }
+    else {
+      id = src.parentElement.dataset.id;
+      kind = src.closest('#favs') ? 'fav' : src.closest('#tiles') ? 'tile' : 'item';
+    }
+    drag = { kind, id, drop: null };
+    const dt = e.dataTransfer;
+    dt.effectAllowed = 'move';
+    const s = kind === 'tile' ? null : findShortcut(id)?.item;
+    if (s) { dt.setData('text/uri-list', s.url); dt.setData('text/plain', s.url); }
+    else dt.setData('text/plain', findTile(id)?.item.title || '');
+    const current = drag;
+    requestAnimationFrame(() => {
+      if (drag !== current) return;
+      src.classList.add('dragging');
+      document.documentElement.classList.add('is-dragging');
+    });
+  });
+
+  const side = (node, e) => {
+    const r = node.getBoundingClientRect();
+    return e.clientX - r.left < r.width / 2 ? 'before' : 'after';
+  };
+
+  // Work out where the current drag would land: { drop, mark, pos }.
+  function dropAt(e) {
+    const t = e.target;
+    if (!t.closest) return null;
+    if (drag.kind === 'fav' || drag.kind === 'tile') {
+      const isFav = drag.kind === 'fav';
+      if (!t.closest(isFav ? '#favs-row' : '#tiles-row')) return null;
+      const li = t.closest(isFav ? '#favs > .fav' : '#tiles > .fav');
+      if (!li) return { drop: { target: null, pos: 'end' } };
+      const pos = li.dataset.id === drag.id ? 'none' : side(li, e);
+      return { drop: { target: li.dataset.id, pos }, mark: li, pos };
+    }
+    // Tile items: within the open tile view…
+    if (t.closest('#td-body')) {
+      const li = t.closest('#td-items > .fav');
+      if (!li) return { drop: { tileId: openTileId, target: null, pos: 'end' } };
+      const pos = li.dataset.id === drag.id ? 'none' : side(li, e);
+      return { drop: { tileId: openTileId, target: li.dataset.id, pos }, mark: li, pos };
+    }
+    // …or onto a tile card on the page (a specific slot, or anywhere = append).
+    const card = t.closest('#tiles > .fav');
+    if (!card) return null;
+    const cell = t.closest('.cell[data-id]');
+    if (cell) {
+      const pos = cell.dataset.id === drag.id ? 'none' : side(cell, e);
+      return { drop: { tileId: card.dataset.id, target: cell.dataset.id, pos }, mark: cell, pos };
+    }
+    return { drop: { tileId: card.dataset.id, target: null, pos: 'into' }, mark: card, pos: 'into' };
+  }
+
+  document.addEventListener('dragover', (e) => {
+    if (!drag) return;
+    e.preventDefault(); // never let the browser navigate to a dropped link
+    const r = dropAt(e);
+    e.dataTransfer.dropEffect = r ? 'move' : 'none';
+    drag.drop = r ? r.drop : null;
+    setIndicator(r?.mark || null, r?.pos);
+  });
+
+  document.addEventListener('drop', (e) => {
+    if (!drag) return;
+    e.preventDefault();
+    const d = drag;
+    endDrag();
+    if (d.drop) move(d, d.drop);
+  });
+
+  document.addEventListener('dragend', endDrag);
+
+  // ---------- Shortcut dialog ----------
+  function openDialog(item, tileId) {
+    editing = item ? { id: item.id } : { tileId };
+    const tile = tileId && findTile(tileId)?.item;
+    dlgTitle.textContent = item ? 'Edit shortcut' : tile ? `Add to “${tile.title}”` : 'Add favorite';
+    fTitle.value = item ? item.title : '';
+    fUrl.value = item ? item.url : '';
+    fUrl.setCustomValidity('');
+    fDelete.hidden = !item;
+    dlg.showModal();
+    (item ? fTitle : fUrl).focus();
+  }
+
+  fUrl.addEventListener('input', () => fUrl.setCustomValidity(''));
+
+  form.addEventListener('submit', (e) => {
+    const url = normalizeUrl(fUrl.value);
+    if (!url) {
+      e.preventDefault();
+      fUrl.setCustomValidity('Enter a valid URL');
+      fUrl.reportValidity();
+      return;
+    }
+    const title = fTitle.value.trim();
+    if (editing.id) {
+      const l = findShortcut(editing.id);
+      if (!l) return;
+      if (l.item.url !== url) dropThumb(l.item.id);
+      l.item.title = title;
+      l.item.url = url;
+      commit(l.tile ? 'tiles' : 'favs');
+    } else {
+      const item = { id: uuid(), title, url };
+      const tile = editing.tileId && findTile(editing.tileId)?.item;
+      if (tile) { tile.items.push(item); commit('tiles'); }
+      else { favs.push(item); commit('favs'); }
+    }
+  });
+
+  fCancel.addEventListener('click', () => dlg.close());
+  fDelete.addEventListener('click', () => {
+    if (editing?.id) removeShortcut(editing.id);
+    dlg.close();
+  });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+
+  // ---------- Tile view ----------
+  tdTitle.addEventListener('change', () => {
+    const t = openTileId && findTile(openTileId)?.item;
+    if (!t) return;
+    const v = tdTitle.value.trim() || 'Tile';
+    tdTitle.value = v;
+    if (v !== t.title) { t.title = v; commit('tiles'); }
+  });
+  tdTitle.addEventListener('keydown', (e) => { if (e.key === 'Enter') tdTitle.blur(); });
+  tdAdd.addEventListener('click', () => openDialog(null, openTileId));
+  tdClose.addEventListener('click', () => tdlg.close());
+  tdDelete.addEventListener('click', () => deleteTile(openTileId));
+  tdlg.addEventListener('click', (e) => { if (e.target === tdlg) tdlg.close(); });
+  tdlg.addEventListener('close', () => { openTileId = null; });
+
+  // ---------- Sync & settings ----------
+  Starp.sync(FKEY, () => favs, (v) => {
+    const r = splitLegacy(v); // another device may still send folders
+    favs = r.favs;
+    if (r.folders.length) {
+      adoptFolders(r.folders);
+      Starp.write(FKEY, favs);
+      Starp.write(TKEY, tiles);
+    }
+    renderAll();
+    loadThumbs();
+  });
+
+  Starp.sync(TKEY, () => tiles, (v) => {
+    tiles = cleanTiles(v);
+    renderAll();
+    loadThumbs();
+  });
+
+  Starp.onSettings((s, prev) => {
+    if (s.favStyle !== prev.favStyle || s.tileStyle !== prev.tileStyle || s.tileGrid !== prev.tileGrid) {
+      renderAll();
+      loadThumbs();
+    }
+  });
+
+  if (hasChrome) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !anyPreview()) return;
+      let changed = false;
+      for (const k in changes) {
+        if (!k.startsWith('thumb:')) continue;
+        const id = k.slice(6);
+        const src = changes[k].newValue?.src;
+        if (src) thumbs[id] = src; else delete thumbs[id];
+        changed = true;
+      }
+      if (changed) renderAll();
+    });
+  }
+
+  renderAll();
+  loadThumbs();
+})();

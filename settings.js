@@ -38,16 +38,24 @@ window.Starp = (() => {
   }
 
   // ---- Settings ----
+  const SIZES = ['small', 'medium', 'big', 'xl'];
+  const STYLES = ['icon', 'label', 'preview'];
   const OPTIONS = {
     theme: ['dark', 'light', 'auto'],
-    size: ['small', 'medium', 'big', 'xl'],
-    style: ['icon', 'label', 'preview'],
+    favSize: SIZES,
+    favStyle: STYLES,
+    tileSize: SIZES,
+    tileStyle: STYLES,
+    tileGrid: ['2', '3'],
   };
-  const DEFAULTS = { theme: 'dark', size: 'medium', style: 'label' };
+  const DEFAULTS = { theme: 'dark', favSize: 'medium', favStyle: 'label', tileSize: 'medium', tileStyle: 'icon', tileGrid: '2' };
 
   function clean(raw) {
     const out = { ...DEFAULTS };
     if (raw && typeof raw === 'object') {
+      // v1.1–1.2 had a single size/style for everything: carry it over to favorites.
+      if (raw.favSize === undefined && raw.size !== undefined) raw = { ...raw, favSize: raw.size };
+      if (raw.favStyle === undefined && raw.style !== undefined) raw = { ...raw, favStyle: raw.style };
       for (const k in OPTIONS) if (OPTIONS[k].includes(raw[k])) out[k] = raw[k];
     }
     return out;
@@ -59,8 +67,9 @@ window.Starp = (() => {
 
   function apply() {
     root.dataset.theme = settings.theme;
-    root.dataset.size = settings.size;
-    root.dataset.style = settings.style;
+    root.dataset.favSize = settings.favSize;
+    root.dataset.tileSize = settings.tileSize;
+    root.dataset.tileGrid = settings.tileGrid;
   }
 
   function emit(prev) {

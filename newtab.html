@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-size="medium" data-style="label">
+<html lang="en" data-theme="dark" data-fav-size="medium" data-tile-size="medium" data-tile-grid="2">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New Tab</title>
-<!-- Blocking on purpose: applies theme/size/style before first paint. Tiny. -->
+<!-- Blocking on purpose: applies theme and sizes before first paint. Tiny. -->
 <script src="settings.js"></script>
 <style>
   /* ---------- Theme tokens ---------- */
@@ -25,7 +25,6 @@
     --danger: #ff6b7a;
     --surface: #11131c;
     --input-bg: #0a0c13;
-    --ctl-bg: rgba(0, 0, 0, 0.55);
     --letter-bg: #1d2233;
     --well: rgba(255, 255, 255, 0.05);
     --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
@@ -47,7 +46,6 @@
     --danger: #d93a4b;
     --surface: #ffffff;
     --input-bg: #f4f6fb;
-    --ctl-bg: rgba(255, 255, 255, 0.9);
     --letter-bg: #e3e9fb;
     --well: rgba(20, 30, 60, 0.05);
     --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
@@ -70,18 +68,28 @@
       --danger: #d93a4b;
       --surface: #ffffff;
       --input-bg: #f4f6fb;
-      --ctl-bg: rgba(255, 255, 255, 0.9);
       --letter-bg: #e3e9fb;
-    --well: rgba(20, 30, 60, 0.05);
+      --well: rgba(20, 30, 60, 0.05);
       --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
     }
   }
 
-  /* ---------- Size tokens ---------- */
-  :root                     { --icon: 32px; --mini: 22px; --tile-w: 96px;  --card-w: 190px; }
-  :root[data-size="small"]  { --icon: 24px; --mini: 18px; --tile-w: 80px;  --card-w: 150px; }
-  :root[data-size="big"]    { --icon: 48px; --mini: 30px; --tile-w: 116px; --card-w: 230px; }
-  :root[data-size="xl"]     { --icon: 64px; --mini: 38px; --tile-w: 136px; --card-w: 280px; }
+  /* ---------- Size tokens (favorites: --f-*, tiles: --t-*) ---------- */
+  :root {
+    --f-icon: 32px; --f-tile-w: 96px; --f-card-w: 190px;
+    --t-icon: 32px; --t-tile-w: 96px; --t-card-w: 190px;
+    --cols: 2;
+  }
+  :root[data-fav-size="small"]  { --f-icon: 24px; --f-tile-w: 80px;  --f-card-w: 150px; }
+  :root[data-fav-size="big"]    { --f-icon: 48px; --f-tile-w: 116px; --f-card-w: 230px; }
+  :root[data-fav-size="xl"]     { --f-icon: 64px; --f-tile-w: 136px; --f-card-w: 280px; }
+  :root[data-tile-size="small"] { --t-icon: 24px; --t-tile-w: 80px;  --t-card-w: 150px; }
+  :root[data-tile-size="big"]   { --t-icon: 48px; --t-tile-w: 116px; --t-card-w: 230px; }
+  :root[data-tile-size="xl"]    { --t-icon: 64px; --t-tile-w: 136px; --t-card-w: 280px; }
+  :root[data-tile-grid="3"]     { --cols: 3; }
+
+  #favs { --icon: var(--f-icon); --tile-w: var(--f-tile-w); --card-w: var(--f-card-w); }
+  #tiles, #td-items { --icon: var(--t-icon); --tile-w: var(--t-tile-w); --card-w: var(--t-card-w); }
 
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
@@ -98,22 +106,41 @@
     z-index: 0;
   }
 
-  /* ---------- Favorites row ---------- */
-  .bar {
+  /* ---------- Layout: tiles row, then favorites row ---------- */
+  .stack {
     position: relative; z-index: 1;
-    display: flex; align-items: center; gap: 16px;
-    max-width: min(1100px, calc(100vw - 32px));
+    display: flex; flex-direction: column; align-items: center; gap: 40px;
+    max-width: min(1200px, calc(100vw - 32px));
     max-height: calc(100vh - 32px);
     overflow-y: auto;
     padding: 12px;
   }
-  .fav-list {
+  .row { display: flex; align-items: center; justify-content: center; gap: 16px; }
+  .fav-list, .tile-list {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
     margin: 0; padding: 0; list-style: none;
   }
-  .fav-list:empty { display: none; }
-  [data-style="icon"] .fav-list { align-items: center; }
+  .tile-list { align-items: flex-start; }
+  .fav-list.style-icon { align-items: center; }
+  .fav-list:empty, .tile-list:empty { display: none; }
 
+  /* Add buttons: a circle next to the row; a labeled pill when the row is empty. */
+  .add-btn {
+    flex: none;
+    width: 48px; height: 48px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px dashed var(--muted); border-radius: 24px;
+    background: transparent; color: var(--muted);
+    font: inherit; cursor: pointer;
+    transition: color .15s, border-color .15s, background-color .15s;
+  }
+  .add-btn:hover, .add-btn:focus-visible { color: var(--text); border-color: var(--accent); background: var(--tile); outline: none; }
+  .add-btn svg { width: 20px; height: 20px; flex: none; }
+  .add-btn .lbl { display: none; }
+  :is(.fav-list, .tile-list):empty + .add-btn { width: auto; height: 40px; padding: 0 16px 0 12px; }
+  :is(.fav-list, .tile-list):empty + .add-btn .lbl { display: inline; }
+
+  /* ---------- Shortcut tiles (favorites + tile view) ---------- */
   .fav { position: relative; display: flex; }
   .fav > .tile {
     flex: 1;
@@ -127,7 +154,7 @@
   }
   .fav > .tile:hover, .fav > .tile:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; box-shadow: var(--shadow); }
   .fav .ico { width: var(--icon); height: var(--icon); border-radius: 8px; }
-  .fav .letter {
+  .letter {
     display: grid; place-items: center;
     background: var(--letter-bg); color: var(--accent);
     font-weight: 600; font-size: calc(var(--icon) * 0.5);
@@ -137,44 +164,12 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
-  /* Folders: tile with a grid of directly clickable mini icons */
-  .folder > .tile { cursor: pointer; padding-top: 10px; }
-  .mini-grid {
-    display: grid; grid-template-columns: repeat(2, var(--mini)); gap: 6px;
-    padding: 6px; border-radius: 10px; background: var(--well);
-  }
-  .mini {
-    width: var(--mini); height: var(--mini);
-    display: grid; place-items: center;
-    border-radius: 6px; color: var(--text); text-decoration: none;
-    transition: transform .12s;
-  }
-  .mini:hover, .mini:focus-visible { transform: scale(1.15); outline: none; }
-  .mini:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-  .fav .miniico { width: 100%; height: 100%; border-radius: 6px; font-size: calc(var(--mini) * 0.5); }
-  .mini.empty { pointer-events: none; }
-  .thumb.mini-grid .mini.empty { background: transparent; }
-  .mini.more {
-    border: 0; padding: 0; cursor: pointer;
-    background: var(--tile-hover); color: var(--muted);
-    font: 600 calc(var(--mini) * 0.42) / 1 system-ui, sans-serif;
-  }
-  .mini.more:hover { color: var(--text); }
-  .folder-name {
-    border: 0; padding: 0; background: none; cursor: pointer;
-    color: inherit; font: inherit; text-align: inherit;
-  }
-  .folder-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-
   /* Icon only */
-  [data-style="icon"] .fav > .tile { width: auto; padding: calc(var(--icon) * 0.45 + 4px); }
-  [data-style="icon"] .fav .name:not(.folder-name) { display: none; }
-  [data-style="icon"] .folder-name { /* visually hidden, still keyboard reachable */
-    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-  }
+  .style-icon .fav > .tile { width: auto; padding: calc(var(--icon) * 0.45 + 4px); }
+  .style-icon .fav .name { display: none; }
 
   /* Preview cards */
-  [data-style="preview"] .fav > .tile {
+  .style-preview .fav > .tile {
     width: var(--card-w); padding: 0; gap: 0;
     align-items: stretch; justify-content: flex-start; overflow: hidden;
   }
@@ -184,25 +179,94 @@
     background: var(--thumb-bg);
     border-bottom: 1px solid var(--border);
   }
-  .fav .shot { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot { width: 100%; height: 100%; object-fit: cover; display: block; }
   .fav .bigfav { width: calc(var(--icon) * 1.25); height: calc(var(--icon) * 1.25); border-radius: 10px; }
-  .fav .thumb.mini-grid {
-    grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; place-items: stretch;
-    gap: 4px; padding: 4px; border-radius: 0;
-  }
-  .thumb.mini-grid .mini {
-    width: auto; height: auto; min-height: 0; overflow: hidden;
-    border-radius: 6px; background: var(--well);
-  }
-  .thumb.mini-grid .mini:hover { transform: scale(1.04); }
-  .fav .thumb.mini-grid .miniico { width: 40%; height: auto; aspect-ratio: 1; }
   .fav .meta {
     display: flex; align-items: center; gap: 8px;
     padding: 8px 10px; min-width: 0;
   }
-  .fav .smallfav { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; color: var(--muted); }
+  .fav .smallfav { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; }
 
-  /* Edit / remove badges on the tile corners, shown on hover */
+  /* ---------- Tile cards ---------- */
+  .tcard {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 10px 10px 10px;
+    border-radius: 16px;
+    background: var(--tile);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: background-color .15s, box-shadow .15s;
+  }
+  .tcard:hover { background: var(--tile-hover); box-shadow: var(--shadow); }
+  .thead {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 2px 6px 0; min-width: 0;
+  }
+  .ttitle {
+    flex: 1; min-width: 0;
+    border: 0; padding: 0; background: none; cursor: pointer;
+    color: var(--text); font: 600 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    text-align: left;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ttitle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .tcount { color: var(--muted); font-size: 11px; }
+
+  /* Cell size per style: icons match the favorites row at the same size setting. */
+  .tile-list            { --cell: calc(var(--icon) + 24px); --cell-h: calc(var(--icon) + 24px); }
+  .tile-list.style-label { --cell: calc(var(--icon) + 48px); --cell-h: calc(var(--icon) + 47px); }
+  .tile-list.style-preview { --cell: calc(var(--icon) * 2 + 64px); --cell-h: calc((var(--cell) - 8px) * 0.625 + 35px); }
+  .tgrid {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--cell));
+    grid-auto-rows: var(--cell-h);
+    gap: 4px;
+  }
+  .cell {
+    position: relative; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    padding: 4px; border-radius: 10px;
+    color: var(--text); text-decoration: none;
+    transition: background-color .12s, transform .12s;
+  }
+  a.cell:hover, a.cell:focus-visible, .cell.more:hover { background: var(--well); outline: none; }
+  a.cell:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+  a.cell:hover .cico, a.cell:hover .cthumb { transform: scale(1.06); }
+  .cico {
+    flex: none; width: var(--icon); height: var(--icon); border-radius: 8px;
+    transition: transform .12s;
+  }
+  .clabel {
+    max-width: 100%; font-size: 12px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .cthumb {
+    width: 100%; aspect-ratio: 16 / 10; flex: none;
+    display: grid; place-items: center; overflow: hidden;
+    border-radius: 8px; background: var(--thumb-bg);
+    transition: transform .12s;
+  }
+  .cthumb .cico { width: calc(var(--icon) * 0.9); height: calc(var(--icon) * 0.9); }
+  .cell.more {
+    border: 0; background: none; cursor: pointer; font: inherit;
+  }
+  .cell.more > span {
+    display: grid; place-items: center;
+    background: var(--well); color: var(--muted);
+    font-weight: 600; font-size: calc(var(--icon) * 0.36 + 4px);
+  }
+  .cell.more:hover > span { color: var(--text); }
+  /* Leave room for the label row so "+N" lines up with its neighbours. */
+  :is(.style-label, .style-preview) .cell.more > span { margin-bottom: 23px; }
+  .cell.empty { pointer-events: none; }
+  .cell.empty::after {
+    content: ""; width: var(--icon); height: var(--icon); border-radius: 8px;
+    background: var(--well);
+  }
+  .style-preview .cell.empty::after { width: 100%; height: auto; aspect-ratio: 16 / 10; margin-bottom: 23px; }
+  .style-label .cell.empty::after { margin-bottom: 23px; }
+
+  /* ---------- Edit / remove badges (shown on hover) ---------- */
   .fav .ctl {
     position: absolute; top: -7px; z-index: 1;
     width: 22px; height: 22px; padding: 0;
@@ -216,24 +280,25 @@
   .fav .ctl svg { width: 11px; height: 11px; }
   .fav .edit { left: -7px; }
   .fav .delete { right: -7px; }
-  .fav:hover .ctl, .fav:focus-within .ctl { opacity: 1; }
+  .fav:hover > .ctl, .fav:focus-within > .ctl { opacity: 1; }
   .fav .edit:hover { color: var(--accent); }
   .fav .delete:hover { color: var(--danger); }
 
-  /* Drag & drop */
+  /* ---------- Drag & drop ---------- */
   .is-dragging .fav .ctl { display: none; }
   .dragging { opacity: 0.35; }
-  .fav.drop-before::before, .fav.drop-after::after {
+  .fav.drop-before::before, .fav.drop-after::after,
+  .cell.drop-before::before, .cell.drop-after::after {
     content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px;
     border-radius: 2px; background: var(--accent);
   }
   .fav.drop-before::before { left: -10px; }
   .fav.drop-after::after { right: -10px; }
-  .fav.drop-into > .tile {
-    outline: 2px solid var(--accent); outline-offset: 2px;
-    transform: scale(1.06);
-  }
+  .cell.drop-before::before { left: -3px; }
+  .cell.drop-after::after { right: -3px; }
+  .fav.drop-into > .tcard { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* ---------- Settings ---------- */
   .round-btn {
     flex: none;
     display: grid; place-items: center;
@@ -243,10 +308,6 @@
     transition: color .15s, border-color .15s, background-color .15s;
   }
   .round-btn:hover, .round-btn:focus-visible { color: var(--text); border-color: var(--accent); background: var(--tile); outline: none; }
-  #add { width: 48px; height: 48px; border: 1px dashed var(--muted); }
-  #add svg { width: 20px; height: 20px; }
-
-  /* ---------- Settings ---------- */
   #gear {
     position: fixed; right: 16px; bottom: 16px; z-index: 2;
     width: 40px; height: 40px; border: 1px solid transparent;
@@ -254,14 +315,20 @@
   #gear svg { width: 20px; height: 20px; }
   #settings {
     position: fixed; inset: auto 16px 68px auto; margin: 0;
-    width: min(320px, calc(100vw - 32px));
+    width: min(340px, calc(100vw - 32px));
+    max-height: calc(100vh - 84px); overflow-y: auto;
     padding: 18px;
     border: 1px solid var(--border); border-radius: 14px;
     background: var(--surface); color: var(--text);
     box-shadow: var(--shadow);
   }
   #settings h2 { margin: 0 0 14px; font-size: 15px; font-weight: 600; }
-  .group { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+  #settings h3 {
+    margin: 18px 0 10px; padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 13px; font-weight: 600;
+  }
+  .group { border: 0; margin: 0 0 12px; padding: 0; min-width: 0; }
   .group legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
   .seg {
     display: flex; padding: 3px; gap: 2px;
@@ -278,11 +345,11 @@
   .seg label:hover span { color: var(--text); }
   .seg input:checked + span { background: var(--accent); color: var(--on-accent); font-weight: 600; }
   .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .hint { display: flex; align-items: center; gap: 8px; margin: -4px 0 0; font-size: 12px; color: var(--muted); }
+  .hint { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
   .hint[hidden], .hint button[hidden] { display: none; }
   .hint span { flex: 1; }
 
-  /* ---------- Dialog ---------- */
+  /* ---------- Dialogs ---------- */
   dialog {
     width: min(360px, calc(100vw - 32px));
     padding: 20px;
@@ -300,7 +367,7 @@
   }
   dialog input:focus { outline: none; border-color: var(--accent); }
   .actions { display: flex; gap: 8px; margin-top: 18px; }
-  .actions .spacer { flex: 1; }
+  .spacer { flex: 1; }
   .btn {
     padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
     background: transparent; color: var(--text); font: inherit; cursor: pointer;
@@ -311,56 +378,49 @@
   .btn.primary:hover { filter: brightness(1.1); }
   .btn.danger { color: var(--danger); }
   .btn[hidden] { display: none; }
-  dialog select {
-    display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
-    border: 1px solid var(--border); border-radius: 8px;
-    background: var(--input-bg); color: var(--text); font: inherit; font-size: 13px;
-  }
-  dialog select:focus { outline: none; border-color: var(--accent); }
-  dialog label[hidden] { display: none; }
 
-  /* ---------- Folder view ---------- */
-  #fdlg { width: min(780px, calc(100vw - 32px)); }
-  .fd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-  #fd-title {
+  /* Tile view */
+  #tdlg { width: min(780px, calc(100vw - 32px)); }
+  .td-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  #td-title {
     flex: 1; margin: 0; padding: 6px 8px;
     border: 1px solid transparent; border-radius: 8px;
     background: transparent; color: var(--text);
     font: 600 18px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  #fd-title:hover { border-color: var(--border); }
-  #fd-title:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
+  #td-title:hover { border-color: var(--border); }
+  #td-title:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
   .icon-btn {
     width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
     border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
   }
   .icon-btn:hover { background: var(--tile-hover); color: var(--text); }
   .icon-btn svg { width: 16px; height: 16px; }
-  #fd-body {
+  #td-body {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px;
     max-height: 60vh; overflow-y: auto; padding: 12px;
   }
-  #fd-add { width: 44px; height: 44px; border: 1px dashed var(--muted); }
-  #fd-out {
-    display: none; margin-top: 8px; padding: 14px;
-    border: 1px dashed var(--muted); border-radius: 10px;
-    text-align: center; color: var(--muted); font-size: 12px;
-    transition: background-color .15s, color .15s, border-color .15s;
-  }
-  .is-dragging #fd-out { display: block; }
-  #fd-out.over { border-color: var(--accent); color: var(--accent); background: var(--well); }
-  .fd-foot { display: flex; gap: 8px; margin-top: 12px; }
-  .fd-foot .spacer { flex: 1; }
+  .td-foot { display: flex; gap: 8px; margin-top: 12px; }
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 
-<main class="bar" id="bar" data-container="root">
-  <ul id="favs" class="fav-list" aria-label="Favorites"></ul>
-  <button id="add" class="round-btn" type="button" title="Add favorite" aria-label="Add favorite">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-  </button>
+<main class="stack">
+  <section class="row" id="tiles-row" aria-label="Tiles">
+    <ul id="tiles" class="tile-list"></ul>
+    <button id="add-tile" class="add-btn" type="button" title="Add tile" aria-label="Add tile">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="lbl">Add tile</span>
+    </button>
+  </section>
+  <section class="row" id="favs-row" aria-label="Favorites">
+    <ul id="favs" class="fav-list"></ul>
+    <button id="add-fav" class="add-btn" type="button" title="Add favorite" aria-label="Add favorite">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="lbl">Add favorite</span>
+    </button>
+  </section>
 </main>
 
 <button id="gear" class="round-btn" type="button" popovertarget="settings" title="Settings" aria-label="Settings">
@@ -377,43 +437,66 @@
       <label><input type="radio" name="theme" value="auto"><span>Auto</span></label>
     </div>
   </fieldset>
+
+  <h3>Tiles</h3>
   <fieldset class="group">
     <legend>Icon size</legend>
     <div class="seg">
-      <label><input type="radio" name="size" value="small"><span>Small</span></label>
-      <label><input type="radio" name="size" value="medium"><span>Medium</span></label>
-      <label><input type="radio" name="size" value="big"><span>Big</span></label>
-      <label><input type="radio" name="size" value="xl"><span>Extra big</span></label>
+      <label><input type="radio" name="tileSize" value="small"><span>Small</span></label>
+      <label><input type="radio" name="tileSize" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="tileSize" value="big"><span>Big</span></label>
+      <label><input type="radio" name="tileSize" value="xl"><span>Extra big</span></label>
     </div>
   </fieldset>
   <fieldset class="group">
-    <legend>Shortcut style</legend>
+    <legend>Style</legend>
     <div class="seg">
-      <label><input type="radio" name="style" value="icon"><span>Icon</span></label>
-      <label><input type="radio" name="style" value="label"><span>Icon + label</span></label>
-      <label><input type="radio" name="style" value="preview"><span>Preview</span></label>
+      <label><input type="radio" name="tileStyle" value="icon"><span>Icon</span></label>
+      <label><input type="radio" name="tileStyle" value="label"><span>Icon + label</span></label>
+      <label><input type="radio" name="tileStyle" value="preview"><span>Preview</span></label>
     </div>
   </fieldset>
+  <fieldset class="group">
+    <legend>Grid</legend>
+    <div class="seg">
+      <label><input type="radio" name="tileGrid" value="2"><span>2 × 2</span></label>
+      <label><input type="radio" name="tileGrid" value="3"><span>3 × 3</span></label>
+    </div>
+  </fieldset>
+
+  <h3>Favorites</h3>
+  <fieldset class="group">
+    <legend>Icon size</legend>
+    <div class="seg">
+      <label><input type="radio" name="favSize" value="small"><span>Small</span></label>
+      <label><input type="radio" name="favSize" value="medium"><span>Medium</span></label>
+      <label><input type="radio" name="favSize" value="big"><span>Big</span></label>
+      <label><input type="radio" name="favSize" value="xl"><span>Extra big</span></label>
+    </div>
+  </fieldset>
+  <fieldset class="group">
+    <legend>Style</legend>
+    <div class="seg">
+      <label><input type="radio" name="favStyle" value="icon"><span>Icon</span></label>
+      <label><input type="radio" name="favStyle" value="label"><span>Icon + label</span></label>
+      <label><input type="radio" name="favStyle" value="preview"><span>Preview</span></label>
+    </div>
+  </fieldset>
+
   <p class="hint" id="preview-hint" hidden>
-    <span>Previews are captured when you visit each favorite.</span>
+    <span>Previews are captured when you visit each site.</span>
     <button type="button" class="btn small" id="preview-allow" hidden>Allow</button>
   </p>
 </div>
 
 <dialog id="dlg">
   <form id="form" method="dialog">
-    <h2 id="dlg-title">Add shortcut</h2>
+    <h2 id="dlg-title">Add favorite</h2>
     <label>Name
       <input id="f-title" name="title" autocomplete="off" placeholder="Optional">
     </label>
     <label>URL
       <input id="f-url" name="url" required autocomplete="off" placeholder="example.com">
-    </label>
-    <label>Folder
-      <select id="f-folder"></select>
-    </label>
-    <label id="f-newfolder-wrap" hidden>Folder name
-      <input id="f-newfolder" autocomplete="off" placeholder="Folder">
     </label>
     <div class="actions">
       <button type="button" class="btn danger" id="f-delete" hidden>Remove</button>
@@ -424,28 +507,26 @@
   </form>
 </dialog>
 
-<dialog id="fdlg" aria-labelledby="fd-title">
-  <div class="fd-head">
-    <input id="fd-title" aria-label="Folder name" autocomplete="off" spellcheck="false">
-    <button type="button" class="icon-btn" id="fd-close" title="Close" aria-label="Close folder" autofocus>
+<dialog id="tdlg" aria-labelledby="td-title">
+  <div class="td-head">
+    <input id="td-title" aria-label="Tile name" autocomplete="off" spellcheck="false">
+    <button type="button" class="icon-btn" id="td-close" title="Close" aria-label="Close tile" autofocus>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
-  <div id="fd-body" data-container="folder">
-    <ul id="fd-items" class="fav-list" aria-label="Folder shortcuts"></ul>
-    <button id="fd-add" class="round-btn" type="button" title="Add shortcut to folder" aria-label="Add shortcut to folder">
+  <div id="td-body">
+    <ul id="td-items" class="fav-list" aria-label="Tile shortcuts"></ul>
+    <button id="td-add" class="add-btn" type="button" title="Add shortcut to tile" aria-label="Add shortcut to tile">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span class="lbl">Add shortcut</span>
     </button>
   </div>
-  <div id="fd-out" data-container="root">Drop here to move out of the folder</div>
-  <div class="fd-foot">
-    <button type="button" class="btn danger" id="fd-delete">Delete folder</button>
-    <span class="spacer"></span>
-    <button type="button" class="btn" id="fd-ungroup">Ungroup</button>
+  <div class="td-foot">
+    <button type="button" class="btn danger" id="td-delete">Delete tile</button>
   </div>
 </dialog>
 
-<script src="favorites.js"></script>
+<script src="app.js"></script>
 <script src="panel.js"></script>
 <script src="particles.js"></script>
 </body>
