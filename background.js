@@ -33,7 +33,8 @@ function match(favorites, url) {
 async function maybeCapture(tab) {
   const { settings, favorites } = await chrome.storage.sync.get(['settings', 'favorites']);
   if (settings?.style !== 'preview' || !Array.isArray(favorites)) return;
-  const fav = match(favorites, tab.url);
+  const shortcuts = favorites.flatMap((x) => (x && x.type === 'folder' && Array.isArray(x.items) ? x.items : [x]));
+  const fav = match(shortcuts, tab.url);
   if (!fav) return;
 
   const key = 'thumb:' + fav.id;

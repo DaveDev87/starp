@@ -27,6 +27,7 @@
     --input-bg: #0a0c13;
     --ctl-bg: rgba(0, 0, 0, 0.55);
     --letter-bg: #1d2233;
+    --well: rgba(255, 255, 255, 0.05);
     --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   }
   :root[data-theme="light"] {
@@ -48,6 +49,7 @@
     --input-bg: #f4f6fb;
     --ctl-bg: rgba(255, 255, 255, 0.9);
     --letter-bg: #e3e9fb;
+    --well: rgba(20, 30, 60, 0.05);
     --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
   }
   @media (prefers-color-scheme: light) {
@@ -70,15 +72,16 @@
       --input-bg: #f4f6fb;
       --ctl-bg: rgba(255, 255, 255, 0.9);
       --letter-bg: #e3e9fb;
+    --well: rgba(20, 30, 60, 0.05);
       --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
     }
   }
 
   /* ---------- Size tokens ---------- */
-  :root                     { --icon: 32px; --tile-w: 96px;  --card-w: 190px; }
-  :root[data-size="small"]  { --icon: 24px; --tile-w: 80px;  --card-w: 150px; }
-  :root[data-size="big"]    { --icon: 48px; --tile-w: 116px; --card-w: 230px; }
-  :root[data-size="xl"]     { --icon: 64px; --tile-w: 136px; --card-w: 280px; }
+  :root                     { --icon: 32px; --mini: 22px; --tile-w: 96px;  --card-w: 190px; }
+  :root[data-size="small"]  { --icon: 24px; --mini: 18px; --tile-w: 80px;  --card-w: 150px; }
+  :root[data-size="big"]    { --icon: 48px; --mini: 30px; --tile-w: 116px; --card-w: 230px; }
+  :root[data-size="xl"]     { --icon: 64px; --mini: 38px; --tile-w: 136px; --card-w: 280px; }
 
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
@@ -104,15 +107,17 @@
     overflow-y: auto;
     padding: 12px;
   }
-  #favs {
+  .fav-list {
     display: flex; flex-wrap: wrap; justify-content: center; gap: 16px;
     margin: 0; padding: 0; list-style: none;
   }
-  #favs:empty { display: none; }
+  .fav-list:empty { display: none; }
+  [data-style="icon"] .fav-list { align-items: center; }
 
-  .fav { position: relative; }
-  .fav a {
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  .fav { position: relative; display: flex; }
+  .fav > .tile {
+    flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
     width: var(--tile-w); padding: 14px 8px 10px;
     border-radius: 14px;
     background: var(--tile);
@@ -120,7 +125,7 @@
     color: var(--text); text-decoration: none;
     transition: background-color .15s, transform .15s, box-shadow .15s;
   }
-  .fav a:hover, .fav a:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; box-shadow: var(--shadow); }
+  .fav > .tile:hover, .fav > .tile:focus-visible { background: var(--tile-hover); transform: translateY(-2px); outline: none; box-shadow: var(--shadow); }
   .fav .ico { width: var(--icon); height: var(--icon); border-radius: 8px; }
   .fav .letter {
     display: grid; place-items: center;
@@ -132,14 +137,46 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
+  /* Folders: tile with a grid of directly clickable mini icons */
+  .folder > .tile { cursor: pointer; padding-top: 10px; }
+  .mini-grid {
+    display: grid; grid-template-columns: repeat(2, var(--mini)); gap: 6px;
+    padding: 6px; border-radius: 10px; background: var(--well);
+  }
+  .mini {
+    width: var(--mini); height: var(--mini);
+    display: grid; place-items: center;
+    border-radius: 6px; color: var(--text); text-decoration: none;
+    transition: transform .12s;
+  }
+  .mini:hover, .mini:focus-visible { transform: scale(1.15); outline: none; }
+  .mini:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .fav .miniico { width: 100%; height: 100%; border-radius: 6px; font-size: calc(var(--mini) * 0.5); }
+  .mini.empty { pointer-events: none; }
+  .thumb.mini-grid .mini.empty { background: transparent; }
+  .mini.more {
+    border: 0; padding: 0; cursor: pointer;
+    background: var(--tile-hover); color: var(--muted);
+    font: 600 calc(var(--mini) * 0.42) / 1 system-ui, sans-serif;
+  }
+  .mini.more:hover { color: var(--text); }
+  .folder-name {
+    border: 0; padding: 0; background: none; cursor: pointer;
+    color: inherit; font: inherit; text-align: inherit;
+  }
+  .folder-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
   /* Icon only */
-  [data-style="icon"] .fav a { width: auto; padding: calc(var(--icon) * 0.45 + 4px); }
-  [data-style="icon"] .fav .name { display: none; }
+  [data-style="icon"] .fav > .tile { width: auto; padding: calc(var(--icon) * 0.45 + 4px); }
+  [data-style="icon"] .fav .name:not(.folder-name) { display: none; }
+  [data-style="icon"] .folder-name { /* visually hidden, still keyboard reachable */
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
 
   /* Preview cards */
-  [data-style="preview"] .fav a {
+  [data-style="preview"] .fav > .tile {
     width: var(--card-w); padding: 0; gap: 0;
-    align-items: stretch; overflow: hidden;
+    align-items: stretch; justify-content: flex-start; overflow: hidden;
   }
   .fav .thumb {
     aspect-ratio: 16 / 10;
@@ -149,28 +186,53 @@
   }
   .fav .shot { width: 100%; height: 100%; object-fit: cover; display: block; }
   .fav .bigfav { width: calc(var(--icon) * 1.25); height: calc(var(--icon) * 1.25); border-radius: 10px; }
+  .fav .thumb.mini-grid {
+    grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; place-items: stretch;
+    gap: 4px; padding: 4px; border-radius: 0;
+  }
+  .thumb.mini-grid .mini {
+    width: auto; height: auto; min-height: 0; overflow: hidden;
+    border-radius: 6px; background: var(--well);
+  }
+  .thumb.mini-grid .mini:hover { transform: scale(1.04); }
+  .fav .thumb.mini-grid .miniico { width: 40%; height: auto; aspect-ratio: 1; }
   .fav .meta {
     display: flex; align-items: center; gap: 8px;
     padding: 8px 10px; min-width: 0;
   }
-  .fav .smallfav { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; }
+  .fav .smallfav { flex: none; width: 16px; height: 16px; border-radius: 4px; font-size: 10px; color: var(--muted); }
 
-  /* Edit / remove controls appear on hover */
+  /* Edit / remove badges on the tile corners, shown on hover */
   .fav .ctl {
-    position: absolute; top: 4px;
+    position: absolute; top: -7px; z-index: 1;
     width: 22px; height: 22px; padding: 0;
     display: grid; place-items: center;
-    border: 0; border-radius: 6px;
-    background: var(--ctl-bg); color: var(--muted);
+    border: 1px solid var(--border); border-radius: 50%;
+    background: var(--surface); color: var(--muted);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
     cursor: pointer; opacity: 0;
     transition: opacity .15s, color .15s;
   }
-  .fav .ctl svg { width: 12px; height: 12px; }
-  .fav .edit { left: 4px; }
-  .fav .delete { right: 4px; }
+  .fav .ctl svg { width: 11px; height: 11px; }
+  .fav .edit { left: -7px; }
+  .fav .delete { right: -7px; }
   .fav:hover .ctl, .fav:focus-within .ctl { opacity: 1; }
   .fav .edit:hover { color: var(--accent); }
   .fav .delete:hover { color: var(--danger); }
+
+  /* Drag & drop */
+  .is-dragging .fav .ctl { display: none; }
+  .dragging { opacity: 0.35; }
+  .fav.drop-before::before, .fav.drop-after::after {
+    content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px;
+    border-radius: 2px; background: var(--accent);
+  }
+  .fav.drop-before::before { left: -10px; }
+  .fav.drop-after::after { right: -10px; }
+  .fav.drop-into > .tile {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+    transform: scale(1.06);
+  }
 
   .round-btn {
     flex: none;
@@ -249,13 +311,53 @@
   .btn.primary:hover { filter: brightness(1.1); }
   .btn.danger { color: var(--danger); }
   .btn[hidden] { display: none; }
+  dialog select {
+    display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--input-bg); color: var(--text); font: inherit; font-size: 13px;
+  }
+  dialog select:focus { outline: none; border-color: var(--accent); }
+  dialog label[hidden] { display: none; }
+
+  /* ---------- Folder view ---------- */
+  #fdlg { width: min(780px, calc(100vw - 32px)); }
+  .fd-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  #fd-title {
+    flex: 1; margin: 0; padding: 6px 8px;
+    border: 1px solid transparent; border-radius: 8px;
+    background: transparent; color: var(--text);
+    font: 600 18px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  #fd-title:hover { border-color: var(--border); }
+  #fd-title:focus { border-color: var(--accent); background: var(--input-bg); outline: none; }
+  .icon-btn {
+    width: 32px; height: 32px; padding: 0; display: grid; place-items: center;
+    border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .icon-btn:hover { background: var(--tile-hover); color: var(--text); }
+  .icon-btn svg { width: 16px; height: 16px; }
+  #fd-body {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px;
+    max-height: 60vh; overflow-y: auto; padding: 12px;
+  }
+  #fd-add { width: 44px; height: 44px; border: 1px dashed var(--muted); }
+  #fd-out {
+    display: none; margin-top: 8px; padding: 14px;
+    border: 1px dashed var(--muted); border-radius: 10px;
+    text-align: center; color: var(--muted); font-size: 12px;
+    transition: background-color .15s, color .15s, border-color .15s;
+  }
+  .is-dragging #fd-out { display: block; }
+  #fd-out.over { border-color: var(--accent); color: var(--accent); background: var(--well); }
+  .fd-foot { display: flex; gap: 8px; margin-top: 12px; }
+  .fd-foot .spacer { flex: 1; }
 </style>
 </head>
 <body>
 <canvas id="bg" aria-hidden="true"></canvas>
 
-<main class="bar">
-  <ul id="favs" aria-label="Favorites"></ul>
+<main class="bar" id="bar" data-container="root">
+  <ul id="favs" class="fav-list" aria-label="Favorites"></ul>
   <button id="add" class="round-btn" type="button" title="Add favorite" aria-label="Add favorite">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
   </button>
@@ -300,12 +402,18 @@
 
 <dialog id="dlg">
   <form id="form" method="dialog">
-    <h2 id="dlg-title">Add favorite</h2>
+    <h2 id="dlg-title">Add shortcut</h2>
     <label>Name
       <input id="f-title" name="title" autocomplete="off" placeholder="Optional">
     </label>
     <label>URL
       <input id="f-url" name="url" required autocomplete="off" placeholder="example.com">
+    </label>
+    <label>Folder
+      <select id="f-folder"></select>
+    </label>
+    <label id="f-newfolder-wrap" hidden>Folder name
+      <input id="f-newfolder" autocomplete="off" placeholder="Folder">
     </label>
     <div class="actions">
       <button type="button" class="btn danger" id="f-delete" hidden>Remove</button>
@@ -314,6 +422,27 @@
       <button type="submit" class="btn primary">Save</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="fdlg" aria-labelledby="fd-title">
+  <div class="fd-head">
+    <input id="fd-title" aria-label="Folder name" autocomplete="off" spellcheck="false">
+    <button type="button" class="icon-btn" id="fd-close" title="Close" aria-label="Close folder" autofocus>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div id="fd-body" data-container="folder">
+    <ul id="fd-items" class="fav-list" aria-label="Folder shortcuts"></ul>
+    <button id="fd-add" class="round-btn" type="button" title="Add shortcut to folder" aria-label="Add shortcut to folder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </div>
+  <div id="fd-out" data-container="root">Drop here to move out of the folder</div>
+  <div class="fd-foot">
+    <button type="button" class="btn danger" id="fd-delete">Delete folder</button>
+    <span class="spacer"></span>
+    <button type="button" class="btn" id="fd-ungroup">Ungroup</button>
+  </div>
 </dialog>
 
 <script src="favorites.js"></script>
