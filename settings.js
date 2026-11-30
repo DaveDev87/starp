@@ -54,7 +54,7 @@ window.Starp = (() => {
   const STYLES = ["icon", "label", "preview"];
   const OPTIONS = {
     theme: ["dark", "light", "auto"],
-    background: ["particles", "ripples", "space", "beams"],
+    background: ["particles", "ripples", "space", "beams", "orbs"],
     glass: ["strong", "subtle"],
     favSize: SIZES,
     favStyle: STYLES,

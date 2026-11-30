@@ -563,6 +563,240 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Orbs: large soft glowing orbs drifting through the dark, textured with
+  // dust. The orbs are drawn to their own layer and a static dust pattern is
+  // cut into that layer only, so the background between orbs stays clean.
+  // Floating dust motes likewise only show where they catch an orb's light.
+  // Orbs are pre-rendered sprites (one per color) and the dust is a tiled
+  // pattern, so a frame is a handful of drawImage calls plus a few fills.
+  // ---------------------------------------------------------------------------
+  function Orbs() {
+    const COUNT = 7;
+    const DARK = ["110, 140, 255", "170, 110, 255", "70, 190, 255", "255, 120, 200"];
+    const LIGHT = ["60, 100, 230", "130, 80, 220", "30, 140, 210", "220, 80, 160"];
+    const SPRITE = 256;
+    const MOTES_MAX = 160;
+    const MOTE_AREA = 9000;
+    const BUCKETS = 6;
+    const buckets = makeBuckets(BUCKETS);
+
+    // Per orb: x/y drift speeds and phases, base radius, pulse speed/phase,
+    // color index.
+    const P = new Float32Array(COUNT * 8);
+    for (let i = 0; i < COUNT; i++) {
+      const o = i * 8;
+      P[o] = 0.015 + Math.random() * 0.03;
+      P[o + 1] = Math.random() * TAU;
+      P[o + 2] = 0.012 + Math.random() * 0.028;
+      P[o + 3] = Math.random() * TAU;
+      P[o + 4] = 0.1 + Math.random() * 0.22; // radius, fraction of min side
+      P[o + 5] = 0.15 + Math.random() * 0.25; // pulse speed (rad/s)
+      P[o + 6] = Math.random() * TAU;
+      P[o + 7] = i % DARK.length;
+    }
+
+    let w = 0,
+      h = 0,
+      m = 0,
+      sprites = [],
+      grainCut = null, // dark dust: erases bits of orb light
+      grainGlint = null, // bright specks, drawn only on top of orb light
+      vignette = null,
+      n = 0,
+      dx,
+      dy,
+      dz, // mote depth: size, speed and brightness
+      dp; // mote wobble phase
+    const layer = document.createElement("canvas");
+    const lctx = layer.getContext("2d");
+    const ox = new Float32Array(COUNT),
+      oy = new Float32Array(COUNT),
+      orr = new Float32Array(COUNT);
+
+    function buildSprites() {
+      const palette = theme.light ? LIGHT : DARK;
+      const peak = theme.light ? 0.22 : 0.5;
+      sprites = palette.map((c) => {
+        const s = document.createElement("canvas");
+        s.width = s.height = SPRITE;
+        const sc = s.getContext("2d");
+        const r = SPRITE / 2;
+        const g = sc.createRadialGradient(r, r, 0, r, r, r);
+        // Roughly gaussian falloff: a bright core melting into a wide halo.
+        g.addColorStop(0, `rgba(${c}, ${peak})`);
+        g.addColorStop(0.18, `rgba(${c}, ${peak * 0.78})`);
+        g.addColorStop(0.4, `rgba(${c}, ${peak * 0.38})`);
+        g.addColorStop(0.65, `rgba(${c}, ${peak * 0.12})`);
+        g.addColorStop(1, `rgba(${c}, 0)`);
+        sc.fillStyle = g;
+        sc.fillRect(0, 0, SPRITE, SPRITE);
+        return s;
+      });
+    }
+
+    function grainTile(fill) {
+      const T = 192;
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = T;
+      const tc = tile.getContext("2d");
+      const img = tc.createImageData(T, T);
+      fill(img.data);
+      tc.putImageData(img, 0, 0);
+      return lctx.createPattern(tile, "repeat");
+    }
+
+    function buildGrain() {
+      // Erase mask: mostly light speckle, a few denser clumps of dust.
+      grainCut = grainTile((d) => {
+        for (let i = 0; i < d.length; i += 4) {
+          const r = Math.random();
+          d[i + 3] = r * r * 150;
+        }
+      });
+      // Sparse specks of lit dust.
+      grainGlint = grainTile((d) => {
+        for (let i = 0; i < d.length; i += 4) {
+          if (Math.random() > 0.012) continue;
+          d[i] = d[i + 1] = d[i + 2] = 255;
+          d[i + 3] = 90 + Math.random() * 165;
+        }
+      });
+    }
+
+    function build() {
+      buildSprites();
+      buildGrain();
+      vignette = ctx.createRadialGradient(
+        w / 2,
+        h / 2,
+        m * 0.3,
+        w / 2,
+        h / 2,
+        Math.hypot(w, h) / 2,
+      );
+      vignette.addColorStop(0, theme.bgClear);
+      vignette.addColorStop(1, theme.bg);
+    }
+
+    return {
+      // Everything drifts slowly: 30fps is indistinguishable here.
+      fps: 30,
+
+      resize(W, H) {
+        w = W;
+        h = H;
+        m = Math.min(w, h);
+        layer.width = canvas.width;
+        layer.height = canvas.height;
+        lctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+        const oldN = n,
+          ax = dx,
+          ay = dy,
+          az = dz,
+          ap = dp;
+        n = Math.min(MOTES_MAX, Math.round((w * h) / MOTE_AREA));
+        dx = new Float32Array(n);
+        dy = new Float32Array(n);
+        dz = new Float32Array(n);
+        dp = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          if (i < oldN) {
+            dx[i] = ax[i] % w;
+            dy[i] = ay[i] % h;
+            dz[i] = az[i];
+            dp[i] = ap[i];
+          } else {
+            dx[i] = Math.random() * w;
+            dy[i] = Math.random() * h;
+            dz[i] = 0.25 + Math.random() ** 2 * 0.75;
+            dp[i] = Math.random() * TAU;
+          }
+        }
+        build();
+      },
+
+      retheme() {
+        build();
+      },
+
+      draw(t, dt) {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Orbs on their own layer: additive glow on dark, plain blending on
+        // light.
+        lctx.globalCompositeOperation = "source-over";
+        lctx.clearRect(0, 0, w, h);
+        lctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        for (let i = 0; i < COUNT; i++) {
+          const o = i * 8;
+          const x = w * (0.5 + 0.45 * Math.sin(t * P[o] + P[o + 1]));
+          const y = h * (0.5 + 0.45 * Math.sin(t * P[o + 2] + P[o + 3]));
+          const r = m * P[o + 4] * (1 + 0.12 * Math.sin(t * P[o + 5] + P[o + 6]));
+          ox[i] = x;
+          oy[i] = y;
+          orr[i] = r;
+          lctx.drawImage(sprites[P[o + 7]], x - r, y - r, r * 2, r * 2);
+        }
+        // Dust texture, confined to the orbs: punch speckled holes in their
+        // light, then sprinkle bright specks only where light remains.
+        lctx.globalCompositeOperation = "destination-out";
+        lctx.fillStyle = grainCut;
+        lctx.fillRect(0, 0, w, h);
+        lctx.globalCompositeOperation = "source-atop";
+        lctx.fillStyle = grainGlint;
+        lctx.fillRect(0, 0, w, h);
+
+        ctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(layer, 0, 0);
+        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+
+        // Dust motes: drift up slowly with a lazy sideways wobble, nearer
+        // (bigger) motes move faster. Only motes inside an orb's light show.
+        clearBuckets(buckets);
+        for (let i = 0; i < n; i++) {
+          const z = dz[i];
+          let y = dy[i] - (4 + z * 14) * dt;
+          if (y < -4) {
+            y = h + 4;
+            dx[i] = Math.random() * w;
+          }
+          dy[i] = y;
+          const x = dx[i] + Math.sin(t * (0.2 + z * 0.3) + dp[i]) * 12 * z;
+          let lit = 0;
+          for (let k = 0; k < COUNT; k++) {
+            const ex = x - ox[k],
+              ey = y - oy[k],
+              rr = orr[k];
+            const d2 = (ex * ex + ey * ey) / (rr * rr);
+            if (d2 < 1) lit += 1 - d2;
+          }
+          const a = Math.min(1, z * Math.min(lit, 1.2) * 0.9);
+          if (a < 1 / BUCKETS) continue;
+          const b = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+          buckets[b].push(x, y, 0.6 + z * 1.4);
+        }
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.fillStyle = `rgba(${theme.starRgb}, ${(b + 1) / BUCKETS})`;
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k += 3) {
+            const s = list[k + 2];
+            ctx.rect(list[k] - s / 2, list[k + 1] - s / 2, s, s);
+          }
+          ctx.fill();
+        }
+
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   const SCENES = {
@@ -570,6 +804,7 @@
     ripples: Ripples,
     space: Space,
     beams: Beams,
+    orbs: Orbs,
   };
 
   let scene = null,
