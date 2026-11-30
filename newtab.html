@@ -588,24 +588,9 @@
             :is(.style-label, .style-preview) .cell.more > span {
                 margin-bottom: 23px;
             }
+            /* Empty slots only hold their space, so every card keeps the same size. */
             .cell.empty {
                 pointer-events: none;
-            }
-            .cell.empty::after {
-                content: "";
-                width: var(--icon);
-                height: var(--icon);
-                border-radius: 8px;
-                background: var(--well);
-            }
-            .style-preview .cell.empty::after {
-                width: 100%;
-                height: auto;
-                aspect-ratio: 16 / 10;
-                margin-bottom: 23px;
-            }
-            .style-label .cell.empty::after {
-                margin-bottom: 23px;
             }
 
             /* ---------- Edit / remove badges (shown on hover) ---------- */
