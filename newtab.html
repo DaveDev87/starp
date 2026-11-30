@@ -662,23 +662,48 @@
                Liquid glass: the ring carries a bright specular core right under
                the pointer, and ::before lays a lens of glass over the surface
                (a soft sheen plus refracted light along the inner rim, tinted with
-               --spot-tint), all fading out with the same pointer circle. */
+               --spot-tint), all fading out with the same pointer circle.
+               html[data-glass] (settings) picks the strong or subtle look. */
             :root {
                 --spot: #008080;
                 --spot-size: 220px;
+                --spot-width: 2px;
+                --glass-size: 200px;
+                --glass-sheen: rgb(255 255 255 / 0.18);
+                --glass-rim: rgb(255 255 255 / 0.7);
+                --glass-core: 48px; /* specular glint on the ring */
+                --glass-core-mid: 0.5;
+                --glass-edge: 1.5px; /* inner rim highlight/shade width */
+                --glass-shade: 0.35;
+                --glass-glow: 20px; /* favicon-tinted inner glow */
+                --glass-tint: 75%;
+            }
+            :root[data-glass="subtle"] {
                 --spot-width: 1.5px;
                 --glass-size: 160px;
                 --glass-sheen: rgb(255 255 255 / 0.1);
                 --glass-rim: rgb(255 255 255 / 0.45);
+                --glass-core: 36px;
+                --glass-core-mid: 0.35;
+                --glass-edge: 1px;
+                --glass-shade: 0.25;
+                --glass-glow: 14px;
+                --glass-tint: 55%;
             }
             :root[data-theme="light"] {
-                --glass-sheen: rgb(255 255 255 / 0.45);
+                --glass-sheen: rgb(255 255 255 / 0.6);
                 --glass-rim: rgb(255 255 255 / 0.9);
+            }
+            :root[data-theme="light"][data-glass="subtle"] {
+                --glass-sheen: rgb(255 255 255 / 0.45);
             }
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
-                    --glass-sheen: rgb(255 255 255 / 0.45);
+                    --glass-sheen: rgb(255 255 255 / 0.6);
                     --glass-rim: rgb(255 255 255 / 0.9);
+                }
+                :root[data-theme="auto"][data-glass="subtle"] {
+                    --glass-sheen: rgb(255 255 255 / 0.45);
                 }
             }
             .fav > .tile,
@@ -705,10 +730,10 @@
                 background:
                     /* specular core: a white-hot glint where the light hits */
                     radial-gradient(
-                        circle 36px at calc(var(--mx) + var(--spot-border))
+                        circle var(--glass-core) at calc(var(--mx) + var(--spot-border))
                             calc(var(--my) + var(--spot-border)),
                         rgb(255 255 255 / 0.95),
-                        rgb(255 255 255 / 0.35) 45%,
+                        rgb(255 255 255 / var(--glass-core-mid)) 45%,
                         transparent 100%
                     ),
                     var(--spot-fill, var(--spot));
@@ -742,14 +767,17 @@
                 );
                 box-shadow:
                     /* bright refraction along the top/left inner edge */
-                    inset 1px 1px 0 -0.5px var(--glass-rim),
+                    inset var(--glass-edge) var(--glass-edge) 0 -0.5px
+                        var(--glass-rim),
                     /* darker caustic along the opposite edge for depth */
-                    inset -1px -1px 1px -0.5px rgb(0 0 0 / 0.25),
+                    inset calc(-1 * var(--glass-edge))
+                        calc(-1 * var(--glass-edge)) 1px -0.5px
+                        rgb(0 0 0 / var(--glass-shade)),
                     /* light bleeding through the glass, tinted by the favicon */
-                    inset 0 0 14px -2px
+                    inset 0 0 var(--glass-glow) -2px
                         color-mix(
                             in srgb,
-                            var(--spot-tint, var(--spot)) 55%,
+                            var(--spot-tint, var(--spot)) var(--glass-tint),
                             transparent
                         );
                 mask: radial-gradient(
@@ -1187,6 +1215,22 @@
                             name="background"
                             value="beams"
                         /><span>Beams</span></label
+                    >
+                </div>
+            </fieldset>
+
+            <fieldset class="group">
+                <legend>Glass</legend>
+                <div class="seg">
+                    <label
+                        ><input type="radio" name="glass" value="strong" /><span
+                            >Strong</span
+                        ></label
+                    >
+                    <label
+                        ><input type="radio" name="glass" value="subtle" /><span
+                            >Subtle</span
+                        ></label
                     >
                 </div>
             </fieldset>

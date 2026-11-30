@@ -55,6 +55,7 @@ window.Starp = (() => {
   const OPTIONS = {
     theme: ["dark", "light", "auto"],
     background: ["particles", "ripples", "space", "beams"],
+    glass: ["strong", "subtle"],
     favSize: SIZES,
     favStyle: STYLES,
     tileSize: SIZES,
@@ -64,6 +65,7 @@ window.Starp = (() => {
   const DEFAULTS = {
     theme: "dark",
     background: "particles",
+    glass: "strong",
     favSize: "medium",
     favStyle: "label",
     tileSize: "medium",
@@ -90,6 +92,7 @@ window.Starp = (() => {
 
   function apply() {
     root.dataset.theme = settings.theme;
+    root.dataset.glass = settings.glass;
     root.dataset.favSize = settings.favSize;
     root.dataset.tileSize = settings.tileSize;
     root.dataset.tileGrid = settings.tileGrid;
