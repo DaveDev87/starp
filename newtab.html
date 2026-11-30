@@ -1029,31 +1029,168 @@
                 width: 20px;
                 height: 20px;
             }
+            /* ---------- Settings panel ----------
+               A side sheet that fills the window's height. Each section is a
+               card; Search, Tiles and Favorites have a switch that shows or
+               hides that section of the page (data-show-* from settings.js). */
+            :root[data-show-search="off"] #search,
+            :root[data-show-tiles="off"] #tiles-row,
+            :root[data-show-favs="off"] #favs-row {
+                display: none;
+            }
             #settings {
                 position: fixed;
-                inset: auto 16px 68px auto;
+                inset: 16px 16px 16px auto;
                 margin: 0;
-                width: min(340px, calc(100vw - 32px));
-                max-height: calc(100vh - 84px);
-                overflow-y: auto;
-                padding: 18px;
+                width: min(380px, calc(100vw - 32px));
+                height: auto;
+                max-height: none;
+                padding: 0;
+                flex-direction: column;
                 border: 1px solid var(--border);
-                border-radius: 14px;
+                border-radius: 16px;
                 background: var(--surface);
                 color: var(--text);
                 box-shadow: var(--shadow);
+                transition:
+                    translate 0.2s ease,
+                    opacity 0.2s ease,
+                    overlay 0.2s allow-discrete,
+                    display 0.2s allow-discrete;
             }
-            #settings h2 {
-                margin: 0 0 14px;
-                font-size: 15px;
+            #settings:popover-open {
+                display: flex;
+            }
+            #settings:not(:popover-open) {
+                translate: 24px 0;
+                opacity: 0;
+            }
+            @starting-style {
+                #settings:popover-open {
+                    translate: 24px 0;
+                    opacity: 0;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #settings {
+                    transition: none;
+                }
+            }
+            .sp-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 14px 14px 14px 20px;
+                border-bottom: 1px solid var(--border);
+            }
+            .sp-head h2 {
+                margin: 0;
+                font-size: 16px;
                 font-weight: 600;
             }
-            #settings h3 {
-                margin: 18px 0 10px;
-                padding-top: 14px;
-                border-top: 1px solid var(--border);
+            .sp-body {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                overscroll-behavior: contain;
+                padding: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+            .sp-card {
+                padding: 14px;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                background: var(--well);
+            }
+            .sp-card-head {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 14px;
+            }
+            .sp-icon {
+                flex: none;
+                width: 32px;
+                height: 32px;
+                padding: 7px;
+                border-radius: 9px;
+                background: var(--input-bg);
+                color: var(--accent);
+            }
+            .sp-card-title {
+                flex: 1;
+                min-width: 0;
+            }
+            .sp-card h3 {
+                margin: 0;
                 font-size: 13px;
                 font-weight: 600;
+            }
+            .sp-card-title p {
+                margin: 2px 0 0;
+                font-size: 12px;
+                color: var(--muted);
+            }
+            .sp-opts > .group:last-child {
+                margin-bottom: 0;
+            }
+            /* A hidden section keeps its options editable, just dimmed. */
+            .toggleable:has(.switch input:not(:checked)) .sp-icon {
+                color: var(--muted);
+            }
+            .toggleable:has(.switch input:not(:checked)) .sp-opts {
+                opacity: 0.45;
+            }
+            .switch {
+                position: relative;
+                flex: none;
+                width: 36px;
+                height: 22px;
+            }
+            .switch input {
+                position: absolute;
+                inset: 0;
+                margin: 0;
+                opacity: 0;
+                cursor: pointer;
+            }
+            .switch span {
+                position: absolute;
+                inset: 0;
+                border-radius: 11px;
+                background: var(--input-bg);
+                border: 1px solid var(--border);
+                pointer-events: none;
+                transition:
+                    background-color 0.15s,
+                    border-color 0.15s;
+            }
+            .switch span::after {
+                content: "";
+                position: absolute;
+                top: 2px;
+                left: 2px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: var(--muted);
+                transition:
+                    translate 0.15s,
+                    background-color 0.15s;
+            }
+            .switch input:checked + span {
+                background: var(--accent);
+                border-color: var(--accent);
+            }
+            .switch input:checked + span::after {
+                translate: 14px 0;
+                background: var(--on-accent);
+            }
+            .switch input:focus-visible + span {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
             }
             .group {
                 border: 0;
@@ -1113,7 +1250,8 @@
                 display: flex;
                 align-items: center;
                 gap: 8px;
-                margin: 4px 0 0;
+                margin: 0;
+                padding: 0 4px;
                 font-size: 12px;
                 color: var(--muted);
             }
@@ -1354,253 +1492,403 @@
             </svg>
         </button>
 
-        <div id="settings" popover>
-            <h2>Settings</h2>
-            <fieldset class="group">
-                <legend>Appearance</legend>
-                <div class="seg">
-                    <label
-                        ><input type="radio" name="theme" value="dark" /><span
-                            >Dark</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="theme" value="light" /><span
-                            >Light</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="theme" value="auto" /><span
-                            >Auto</span
-                        ></label
-                    >
-                </div>
-            </fieldset>
-
-            <fieldset class="group">
-                <legend>Background</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="background"
-                            value="particles"
-                        /><span>Particles</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="background"
-                            value="ripples"
-                        /><span>Rain</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="background"
-                            value="space"
-                        /><span>Space</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="background"
-                            value="beams"
-                        /><span>Beams</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="background"
-                            value="orbs"
-                        /><span>Orbs</span></label
-                    >
-                </div>
-            </fieldset>
-
-            <fieldset class="group">
-                <legend>Glass</legend>
-                <div class="seg">
-                    <label
-                        ><input type="radio" name="glass" value="strong" /><span
-                            >Strong</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="glass" value="subtle" /><span
-                            >Subtle</span
-                        ></label
-                    >
-                </div>
-            </fieldset>
-
-            <fieldset class="group">
-                <legend>Search engine</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="searchEngine"
-                            value="google"
-                        /><span>Google</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="searchEngine"
-                            value="youtube"
-                        /><span>YouTube</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="searchEngine"
-                            value="wallhaven"
-                        /><span>Wallhaven</span></label
-                    >
-                </div>
-            </fieldset>
-
-            <h3>Tiles</h3>
-            <fieldset class="group">
-                <legend>Icon size</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="tileSize"
-                            value="small"
-                        /><span>Small</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="tileSize"
-                            value="medium"
-                        /><span>Medium</span></label
-                    >
-                    <label
-                        ><input type="radio" name="tileSize" value="big" /><span
-                            >Big</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="tileSize" value="xl" /><span
-                            >Extra big</span
-                        ></label
-                    >
-                </div>
-            </fieldset>
-            <fieldset class="group">
-                <legend>Style</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="tileStyle"
-                            value="icon"
-                        /><span>Icon</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="tileStyle"
-                            value="label"
-                        /><span>Icon + label</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="tileStyle"
-                            value="preview"
-                        /><span>Preview</span></label
-                    >
-                </div>
-            </fieldset>
-            <fieldset class="group">
-                <legend>Grid</legend>
-                <div class="seg">
-                    <label
-                        ><input type="radio" name="tileGrid" value="2" /><span
-                            >2 × 2</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="tileGrid" value="3" /><span
-                            >3 × 3</span
-                        ></label
-                    >
-                </div>
-            </fieldset>
-
-            <h3>Favorites</h3>
-            <fieldset class="group">
-                <legend>Icon size</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="favSize"
-                            value="small"
-                        /><span>Small</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="favSize"
-                            value="medium"
-                        /><span>Medium</span></label
-                    >
-                    <label
-                        ><input type="radio" name="favSize" value="big" /><span
-                            >Big</span
-                        ></label
-                    >
-                    <label
-                        ><input type="radio" name="favSize" value="xl" /><span
-                            >Extra big</span
-                        ></label
-                    >
-                </div>
-            </fieldset>
-            <fieldset class="group">
-                <legend>Style</legend>
-                <div class="seg">
-                    <label
-                        ><input
-                            type="radio"
-                            name="favStyle"
-                            value="icon"
-                        /><span>Icon</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="favStyle"
-                            value="label"
-                        /><span>Icon + label</span></label
-                    >
-                    <label
-                        ><input
-                            type="radio"
-                            name="favStyle"
-                            value="preview"
-                        /><span>Preview</span></label
-                    >
-                </div>
-            </fieldset>
-
-            <p class="hint" id="preview-hint" hidden>
-                <span>Previews are captured when you visit each site.</span>
+        <div id="settings" popover aria-labelledby="settings-title">
+            <header class="sp-head">
+                <h2 id="settings-title">Settings</h2>
                 <button
                     type="button"
-                    class="btn small"
-                    id="preview-allow"
-                    hidden
+                    class="icon-btn"
+                    popovertarget="settings"
+                    popovertargetaction="hide"
+                    title="Close"
+                    aria-label="Close settings"
                 >
-                    Allow
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                    >
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
                 </button>
-            </p>
+            </header>
+            <div class="sp-body">
+                <section class="sp-card">
+                    <header class="sp-card-head">
+                        <svg
+                            class="sp-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="9" />
+                            <path
+                                d="M12 3a9 9 0 0 0 0 18z"
+                                fill="currentColor"
+                            />
+                        </svg>
+                        <div class="sp-card-title">
+                            <h3>Appearance</h3>
+                            <p>Theme, background and glass</p>
+                        </div>
+                    </header>
+                    <div class="sp-opts">
+                        <fieldset class="group">
+                            <legend>Theme</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="theme"
+                                        value="dark"
+                                    /><span>Dark</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="theme"
+                                        value="light"
+                                    /><span>Light</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="theme"
+                                        value="auto"
+                                    /><span>Auto</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Background</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="particles"
+                                    /><span>Particles</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="ripples"
+                                    /><span>Rain</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="space"
+                                    /><span>Space</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="beams"
+                                    /><span>Beams</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="orbs"
+                                    /><span>Orbs</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Glass</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="glass"
+                                        value="strong"
+                                    /><span>Strong</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="glass"
+                                        value="subtle"
+                                    /><span>Subtle</span></label
+                                >
+                            </div>
+                        </fieldset>
+                    </div>
+                </section>
+                <section class="sp-card toggleable">
+                    <header class="sp-card-head">
+                        <svg
+                            class="sp-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m20 20-3.5-3.5" />
+                        </svg>
+                        <div class="sp-card-title">
+                            <h3>Search</h3>
+                            <p>Search bar above your tiles</p>
+                        </div>
+                        <label class="switch" title="Show search bar"
+                            ><input
+                                type="checkbox"
+                                name="showSearch"
+                                aria-label="Show search bar" /><span></span
+                        ></label>
+                    </header>
+                    <div class="sp-opts">
+                        <fieldset class="group">
+                            <legend>Engine</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="searchEngine"
+                                        value="google"
+                                    /><span>Google</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="searchEngine"
+                                        value="youtube"
+                                    /><span>YouTube</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="searchEngine"
+                                        value="wallhaven"
+                                    /><span>Wallhaven</span></label
+                                >
+                            </div>
+                        </fieldset>
+                    </div>
+                </section>
+                <section class="sp-card toggleable">
+                    <header class="sp-card-head">
+                        <svg
+                            class="sp-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <rect x="3" y="3" width="7.5" height="7.5" rx="2" />
+                            <rect
+                                x="13.5"
+                                y="3"
+                                width="7.5"
+                                height="7.5"
+                                rx="2"
+                            />
+                            <rect
+                                x="3"
+                                y="13.5"
+                                width="7.5"
+                                height="7.5"
+                                rx="2"
+                            />
+                            <rect
+                                x="13.5"
+                                y="13.5"
+                                width="7.5"
+                                height="7.5"
+                                rx="2"
+                            />
+                        </svg>
+                        <div class="sp-card-title">
+                            <h3>Tiles</h3>
+                            <p>Groups of shortcuts</p>
+                        </div>
+                        <label class="switch" title="Show tiles"
+                            ><input
+                                type="checkbox"
+                                name="showTiles"
+                                aria-label="Show tiles" /><span></span
+                        ></label>
+                    </header>
+                    <div class="sp-opts">
+                        <fieldset class="group">
+                            <legend>Icon size</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="tileSize"
+                                        value="small"
+                                    /><span>Small</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileSize"
+                                        value="medium"
+                                    /><span>Medium</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileSize"
+                                        value="big"
+                                    /><span>Big</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileSize"
+                                        value="xl"
+                                    /><span>Extra big</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Style</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="tileStyle"
+                                        value="icon"
+                                    /><span>Icon</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileStyle"
+                                        value="label"
+                                    /><span>Icon + label</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileStyle"
+                                        value="preview"
+                                    /><span>Preview</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Grid</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="tileGrid"
+                                        value="2"
+                                    /><span>2 × 2</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="tileGrid"
+                                        value="3"
+                                    /><span>3 × 3</span></label
+                                >
+                            </div>
+                        </fieldset>
+                    </div>
+                </section>
+                <section class="sp-card toggleable">
+                    <header class="sp-card-head">
+                        <svg
+                            class="sp-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3l-5.5 2.9 1-6.2L3 9.6l6.2-.9z"
+                            />
+                        </svg>
+                        <div class="sp-card-title">
+                            <h3>Favorites</h3>
+                            <p>Row of quick links</p>
+                        </div>
+                        <label class="switch" title="Show favorites"
+                            ><input
+                                type="checkbox"
+                                name="showFavs"
+                                aria-label="Show favorites" /><span></span
+                        ></label>
+                    </header>
+                    <div class="sp-opts">
+                        <fieldset class="group">
+                            <legend>Icon size</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="favSize"
+                                        value="small"
+                                    /><span>Small</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="favSize"
+                                        value="medium"
+                                    /><span>Medium</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="favSize"
+                                        value="big"
+                                    /><span>Big</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="favSize"
+                                        value="xl"
+                                    /><span>Extra big</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Style</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="favStyle"
+                                        value="icon"
+                                    /><span>Icon</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="favStyle"
+                                        value="label"
+                                    /><span>Icon + label</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="favStyle"
+                                        value="preview"
+                                    /><span>Preview</span></label
+                                >
+                            </div>
+                        </fieldset>
+                    </div>
+                </section>
+                <p class="hint" id="preview-hint" hidden>
+                    <span>Previews are captured when you visit each site.</span
+                    ><button
+                        type="button"
+                        class="btn small"
+                        id="preview-allow"
+                        hidden
+                    >
+                        Allow
+                    </button>
+                </p>
+            </div>
         </div>
 
         <dialog id="dlg">

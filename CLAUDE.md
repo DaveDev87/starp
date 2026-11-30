@@ -47,7 +47,7 @@ Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-r
 ### Adding a setting
 
 1. Add it to `OPTIONS` and `DEFAULTS` in `settings.js`.
-2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically.
+2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically. An on/off setting uses `["on", "off"]` options and a `.switch` checkbox with `name` = key (as the `show*` section switches do).
 3. If CSS depends on it, set a `data-*` attribute in `apply()`. If rendered DOM depends on it, re-render from `Starp.onSettings` in `app.js`.
 
 ### Styling

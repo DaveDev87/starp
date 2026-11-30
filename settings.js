@@ -52,6 +52,8 @@ window.Starp = (() => {
   // ---- Settings ----
   const SIZES = ["small", "medium", "big", "xl"];
   const STYLES = ["icon", "label", "preview"];
+  // Section visibility, as strings so they map straight onto data-* attributes.
+  const TOGGLE = ["on", "off"];
   const OPTIONS = {
     theme: ["dark", "light", "auto"],
     background: ["particles", "ripples", "space", "beams", "orbs"],
@@ -62,6 +64,9 @@ window.Starp = (() => {
     tileStyle: STYLES,
     tileGrid: ["2", "3"],
     searchEngine: ["google", "youtube", "wallhaven"],
+    showSearch: TOGGLE,
+    showTiles: TOGGLE,
+    showFavs: TOGGLE,
   };
   const DEFAULTS = {
     theme: "dark",
@@ -73,6 +78,9 @@ window.Starp = (() => {
     tileStyle: "icon",
     tileGrid: "2",
     searchEngine: "google",
+    showSearch: "on",
+    showTiles: "on",
+    showFavs: "on",
   };
 
   function clean(raw) {
@@ -98,6 +106,9 @@ window.Starp = (() => {
     root.dataset.favSize = settings.favSize;
     root.dataset.tileSize = settings.tileSize;
     root.dataset.tileGrid = settings.tileGrid;
+    root.dataset.showSearch = settings.showSearch;
+    root.dataset.showTiles = settings.showTiles;
+    root.dataset.showFavs = settings.showFavs;
   }
 
   function emit(prev) {

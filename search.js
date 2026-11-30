@@ -84,7 +84,12 @@
   // Page-wide, so the shortcuts also jump to the field. Skipped while a dialog
   // is open so they don't steal focus from it.
   document.addEventListener("keydown", (e) => {
-    if (e.isComposing || document.querySelector("dialog[open]")) return;
+    if (
+      e.isComposing ||
+      Starp.settings.showSearch === "off" ||
+      document.querySelector("dialog[open]")
+    )
+      return;
     // "/" focuses the field, unless it's being typed into some other field.
     if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
       if (e.target.closest("input, textarea, select, [contenteditable]"))

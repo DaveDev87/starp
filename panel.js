@@ -1,4 +1,5 @@
-// Settings panel: appearance, icon size, shortcut style.
+// Settings panel: a full-height side sheet. Radios set a setting to their
+// value; checkboxes are section switches that set theirs to "on" / "off".
 (() => {
   "use strict";
 
@@ -7,9 +8,12 @@
   const allowBtn = document.getElementById("preview-allow");
   const PREVIEW_PERM = { origins: ["<all_urls>"] };
 
-  function syncRadios(s) {
-    for (const input of panel.querySelectorAll("input[type=radio]")) {
-      input.checked = s[input.name] === input.value;
+  function syncInputs(s) {
+    for (const input of panel.querySelectorAll("input[name]")) {
+      input.checked =
+        input.type === "checkbox"
+          ? s[input.name] === "on"
+          : s[input.name] === input.value;
     }
   }
 
@@ -46,6 +50,10 @@
 
   panel.addEventListener("change", (e) => {
     const input = e.target;
+    if (input.type === "checkbox") {
+      Starp.setSetting(input.name, input.checked ? "on" : "off");
+      return;
+    }
     if (input.type !== "radio") return;
     if (input.value === "preview") requestPreviewAccess();
     Starp.setSetting(input.name, input.value);
@@ -54,9 +62,9 @@
   allowBtn.addEventListener("click", requestPreviewAccess);
 
   Starp.onSettings((s) => {
-    syncRadios(s);
+    syncInputs(s);
     updateHint();
   });
-  syncRadios(Starp.settings);
+  syncInputs(Starp.settings);
   updateHint();
 })();
