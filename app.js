@@ -393,15 +393,16 @@
     return s;
   };
 
-  function renderAddFav(style) {
-    addFavBtn.className = "add-btn add-fav style-" + style;
+  // Shortcut skeleton, for the favorites row and the tile dialog.
+  function renderAddFav(btn, style, label) {
+    btn.className = "add-btn add-fav style-" + style;
     if (style === "preview") {
       const meta = el("span", "sk-meta");
-      meta.append(el("span", "sk-dot"), skelBar("Add favorite"));
-      addFavBtn.replaceChildren(skelPlus("sk-thumb"), meta);
+      meta.append(el("span", "sk-dot"), skelBar(label));
+      btn.replaceChildren(skelPlus("sk-thumb"), meta);
     } else {
-      addFavBtn.replaceChildren(skelPlus("sk-ico"));
-      if (style !== "icon") addFavBtn.append(skelBar("Add"));
+      btn.replaceChildren(skelPlus("sk-ico"));
+      if (style !== "icon") btn.append(skelBar("Add"));
     }
   }
 
@@ -418,7 +419,7 @@
     const style = Starp.settings.favStyle;
     favList.className = "fav-list style-" + style;
     favList.replaceChildren(...favs.map((f) => shortcutEl(f, style)));
-    renderAddFav(style);
+    renderAddFav(addFavBtn, style, "Add favorite");
   }
 
   function renderTiles() {
@@ -438,6 +439,7 @@
     const style = Starp.settings.tileStyle;
     tdList.className = "fav-list style-" + style;
     tdList.replaceChildren(...t.items.map((f) => shortcutEl(f, style)));
+    renderAddFav(tdAdd, style, "Add shortcut");
   }
 
   function renderAll() {

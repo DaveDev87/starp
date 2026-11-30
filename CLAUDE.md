@@ -63,3 +63,7 @@ A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally
 - Draw in CSS pixels. After changing the context transform, restore it to `dprScale`.
 - Avoid per-frame allocations: preallocate typed arrays and batch draws into opacity buckets, as the existing scenes do.
 - With reduced motion, only one still frame is rendered (`clock = 10`), so a scene must look complete without animating.
+
+### Technical Considerations
+
+Performance is key, the user should be able to instantly see and click on their shortcuts.

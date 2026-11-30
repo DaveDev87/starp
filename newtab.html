@@ -135,7 +135,8 @@
             }
             #tiles,
             #add-tile,
-            #td-items {
+            #td-items,
+            #td-add {
                 --icon: var(--t-icon);
                 --tile-w: var(--t-tile-w);
                 --card-w: var(--t-card-w);
@@ -1173,6 +1174,20 @@
                 overflow-y: auto;
                 padding: 12px;
             }
+            /* The list dissolves so the add skeleton wraps with the items. */
+            #td-body > .fav-list {
+                display: contents;
+            }
+            /* Inside the dialog the add skeleton sits on the themed surface,
+               not the dark background, so it keeps the theme's colors. */
+            #td-add {
+                --muted: inherit;
+                --text: inherit;
+                --accent: inherit;
+                --well: inherit;
+                --glass-sheen: inherit;
+                --glass-rim: inherit;
+            }
             .td-foot {
                 display: flex;
                 gap: 8px;
@@ -1530,18 +1545,7 @@
                     type="button"
                     title="Add shortcut to tile"
                     aria-label="Add shortcut to tile"
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    <span class="lbl">Add shortcut</span>
-                </button>
+                ></button>
             </div>
             <div class="td-foot">
                 <button type="button" class="btn danger" id="td-delete">
