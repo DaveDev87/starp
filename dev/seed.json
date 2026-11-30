@@ -1,0 +1,104 @@
+{
+  "favorites": [
+    { "id": "seed-f1", "title": "GitHub", "url": "https://github.com/" },
+    { "id": "seed-f2", "title": "YouTube", "url": "https://www.youtube.com/" },
+    { "id": "seed-f3", "title": "Gmail", "url": "https://mail.google.com/" },
+    {
+      "id": "seed-f4",
+      "title": "Wikipedia",
+      "url": "https://en.wikipedia.org/"
+    },
+    { "id": "seed-f5", "title": "", "url": "https://news.ycombinator.com/" },
+    { "id": "seed-f6", "title": "Reddit", "url": "https://www.reddit.com/" },
+    {
+      "id": "seed-f7",
+      "title": "A shortcut with a much longer title",
+      "url": "https://developer.mozilla.org/"
+    }
+  ],
+  "tiles": [
+    {
+      "id": "seed-t1",
+      "title": "Dev",
+      "items": [
+        { "id": "seed-t1-1", "title": "GitHub", "url": "https://github.com/" },
+        {
+          "id": "seed-t1-2",
+          "title": "Stack Overflow",
+          "url": "https://stackoverflow.com/"
+        },
+        {
+          "id": "seed-t1-3",
+          "title": "MDN",
+          "url": "https://developer.mozilla.org/"
+        },
+        { "id": "seed-t1-4", "title": "npm", "url": "https://www.npmjs.com/" },
+        {
+          "id": "seed-t1-5",
+          "title": "Chrome Developers",
+          "url": "https://developer.chrome.com/"
+        },
+        {
+          "id": "seed-t1-6",
+          "title": "Can I use",
+          "url": "https://caniuse.com/"
+        },
+        { "id": "seed-t1-7", "title": "web.dev", "url": "https://web.dev/" }
+      ]
+    },
+    {
+      "id": "seed-t2",
+      "title": "News",
+      "items": [
+        {
+          "id": "seed-t2-1",
+          "title": "Hacker News",
+          "url": "https://news.ycombinator.com/"
+        },
+        { "id": "seed-t2-2", "title": "BBC", "url": "https://www.bbc.com/" },
+        {
+          "id": "seed-t2-3",
+          "title": "The Verge",
+          "url": "https://www.theverge.com/"
+        }
+      ]
+    },
+    {
+      "id": "seed-t3",
+      "title": "Media",
+      "items": [
+        {
+          "id": "seed-t3-1",
+          "title": "YouTube",
+          "url": "https://www.youtube.com/"
+        },
+        {
+          "id": "seed-t3-2",
+          "title": "Spotify",
+          "url": "https://open.spotify.com/"
+        },
+        {
+          "id": "seed-t3-3",
+          "title": "Twitch",
+          "url": "https://www.twitch.tv/"
+        },
+        {
+          "id": "seed-t3-4",
+          "title": "Netflix",
+          "url": "https://www.netflix.com/"
+        }
+      ]
+    },
+    {
+      "id": "seed-t4",
+      "title": "A tile with a long title that should truncate",
+      "items": [
+        {
+          "id": "seed-t4-1",
+          "title": "Google Calendar",
+          "url": "https://calendar.google.com/"
+        }
+      ]
+    }
+  ]
+}

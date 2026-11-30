@@ -2,6 +2,7 @@
   "name": "starp",
   "private": true,
   "scripts": {
+    "dev": "node dev/start.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",

@@ -10,6 +10,7 @@ Starp is a Manifest V3 Chrome extension that replaces the new tab page with tile
 
 - Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json` or `background.js`.
 - Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons, and there is no sync, favicon-colored spotlight or page preview. Keep every `chrome.*` call in page scripts behind that flag.
+- `pnpm dev [path]` opens a checkout (default: the current one) in its own throwaway Chrome profile, loaded with example shortcuts from `dev/seed.json`, so worktrees can be tried side by side. `--reset` wipes that profile, `--empty` skips seeding. It loads the extension over the DevTools pipe because branded Chrome ignores `--load-extension`; set `CHROME_PATH` for a non-default binary.
 - Install the tools with `pnpm install`. Run `pnpm check` (lint and format check, warnings fail) before finishing a change; `pnpm fmt` and `pnpm lint:fix` apply fixes.
 - Formatting is oxfmt (`.oxfmtrc.json`): 80 columns, with `newtab.html` indented 4 spaces. Keep CSS comments above a declaration, because comments between comma-separated values get pulled onto the same line.
 - Linting is oxlint (`.oxlintrc.json`) with `no-undef` on. A new script file that uses `Starp` must be added to the override that declares that global.

@@ -12,7 +12,12 @@
   },
   "rules": {
     "no-undef": "error",
-    "no-unused-expressions": ["error", { "allowTernary": true }],
+    "no-unused-expressions": [
+      "error",
+      {
+        "allowTernary": true
+      }
+    ],
     "unicorn/consistent-function-scoping": "off",
     "unicorn/prefer-add-event-listener": "off"
   },
@@ -28,6 +33,17 @@
       "env": {
         "browser": false,
         "serviceworker": true
+      }
+    },
+    {
+      "files": ["dev/**"],
+      "env": {
+        "browser": false,
+        "webextensions": false,
+        "node": true
+      },
+      "rules": {
+        "no-await-in-loop": "off"
       }
     }
   ]
