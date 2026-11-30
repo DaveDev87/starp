@@ -362,7 +362,9 @@
                     transform 0.15s,
                     box-shadow 0.15s;
             }
-            .fav > .tile:hover,
+            .fav > .tile:hover {
+                transform: scale(1.04);
+            }
             .fav > .tile:focus-visible {
                 outline: none;
                 box-shadow: var(--shadow);
@@ -450,10 +452,10 @@
 
                 transition:
                     background-color 0.15s,
-                    box-shadow 0.15s;
+                    transform 0.15s;
             }
             .tcard:hover {
-                box-shadow: var(--shadow);
+                transform: scale(1.01);
             }
             .thead {
                 display: flex;
