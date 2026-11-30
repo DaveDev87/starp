@@ -48,8 +48,8 @@
             }
             :root[data-theme="light"] {
                 color-scheme: light;
-                --tile: rgba(255, 255, 255, 0.9);
-                --tile-hover: #ffffff;
+                --tile: rgba(255, 255, 255, 0.74);
+                --tile-hover: rgba(255, 255, 255, 0.86);
                 --thumb-bg: #e3e8f3;
                 --border: rgba(20, 30, 60, 0.1);
                 --text: #1a1d29;
@@ -66,8 +66,8 @@
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
-                    --tile: rgba(255, 255, 255, 0.9);
-                    --tile-hover: #ffffff;
+                    --tile: rgba(255, 255, 255, 0.74);
+                    --tile-hover: rgba(255, 255, 255, 0.86);
                     --thumb-bg: #e3e8f3;
                     --border: rgba(20, 30, 60, 0.1);
                     --text: #1a1d29;
@@ -696,20 +696,67 @@
                 --glass-glow: 14px;
                 --glass-tint: 55%;
             }
-            :root[data-theme="light"] {
-                --glass-sheen: rgb(255 255 255 / 0.6);
-                --glass-rim: rgb(255 255 255 / 0.9);
+            /* Light theme: frosted glass. The tiles turn translucent and blur the
+               (dark) background behind them, so the white rim has an edge to
+               catch and the lens reads as glass instead of a smudge. A pure white
+               sheen is invisible on a white tile, so the lens takes a hint of the
+               favicon tint; the dark caustic is kept faint so it doesn't look
+               dirty. Set on the elements, not :root, so --spot-tint resolves per
+               tile. */
+            :root[data-theme="light"] :is(.fav > .tile, .tcard) {
+                --glass-sheen: color-mix(
+                    in srgb,
+                    var(--spot-tint, var(--spot)) 16%,
+                    rgb(255 255 255 / 0.6)
+                );
+                --glass-rim: rgb(255 255 255 / 1);
+                --glass-shade: 0.1;
+                backdrop-filter: blur(18px) saturate(1.6);
+                border-color: rgb(255 255 255 / 0.55);
+                box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
             }
-            :root[data-theme="light"][data-glass="subtle"] {
-                --glass-sheen: rgb(255 255 255 / 0.45);
+            /* keep the focus shadow, which the rule above would override */
+            :root[data-theme="light"] .fav > .tile:focus-visible {
+                box-shadow:
+                    inset 0 1px 0 rgb(255 255 255 / 0.8),
+                    var(--shadow);
+            }
+            :root[data-theme="light"][data-glass="subtle"]
+                :is(.fav > .tile, .tcard) {
+                --glass-sheen: color-mix(
+                    in srgb,
+                    var(--spot-tint, var(--spot)) 10%,
+                    rgb(255 255 255 / 0.45)
+                );
+                --glass-shade: 0.06;
             }
             @media (prefers-color-scheme: light) {
-                :root[data-theme="auto"] {
-                    --glass-sheen: rgb(255 255 255 / 0.6);
-                    --glass-rim: rgb(255 255 255 / 0.9);
+                :root[data-theme="auto"] :is(.fav > .tile, .tcard) {
+                    --glass-sheen: color-mix(
+                        in srgb,
+                        var(--spot-tint, var(--spot)) 16%,
+                        rgb(255 255 255 / 0.6)
+                    );
+                    --glass-rim: rgb(255 255 255 / 1);
+                    --glass-shade: 0.1;
+                    backdrop-filter: blur(18px) saturate(1.6);
+                    border-color: rgb(255 255 255 / 0.55);
+                    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
                 }
-                :root[data-theme="auto"][data-glass="subtle"] {
-                    --glass-sheen: rgb(255 255 255 / 0.45);
+                /* keep the focus shadow, which the rule above would override */
+                :root[data-theme="auto"] .fav > .tile:focus-visible {
+                    box-shadow:
+                        inset 0 1px 0 rgb(255 255 255 / 0.8),
+                        var(--shadow);
+                }
+                :root[data-theme="auto"][data-glass="subtle"]
+                    :is(.fav > .tile, .tcard) {
+                    --glass-sheen: color-mix(
+                        in srgb,
+                        var(--spot-tint, var(--spot)) 10%,
+                        rgb(255 255 255 / 0.45)
+                    );
+                    --glass-shade: 0.06;
                 }
             }
             .fav > .tile,
