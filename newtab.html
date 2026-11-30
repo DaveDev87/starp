@@ -124,12 +124,14 @@
                 --cols: 3;
             }
 
-            #favs {
+            #favs,
+            #add-fav {
                 --icon: var(--f-icon);
                 --tile-w: var(--f-tile-w);
                 --card-w: var(--f-card-w);
             }
             #tiles,
+            #add-tile,
             #td-items {
                 --icon: var(--t-icon);
                 --tile-w: var(--t-tile-w);
@@ -177,7 +179,7 @@
                 gap: 40px;
                 height: 100vh;
                 overflow-y: auto;
-                padding: 12vh var(--gutter) 48px;
+                padding: 22vh var(--gutter) 48px;
             }
             @media (max-width: 900px) {
                 .stack {
@@ -186,9 +188,18 @@
             }
             .row {
                 display: flex;
-                align-items: flex-start;
+                flex-wrap: wrap;
+                align-items: stretch;
                 justify-content: flex-start;
                 gap: 16px;
+            }
+            #tiles-row {
+                align-items: flex-start;
+            }
+            /* The row lists dissolve into the row so the add skeleton wraps with them. */
+            .row > .fav-list,
+            .row > .tile-list {
+                display: contents;
             }
             .fav-list,
             .tile-list {
@@ -206,36 +217,36 @@
             .fav-list.style-icon {
                 align-items: center;
             }
-            .fav-list:empty,
-            .tile-list:empty {
-                display: none;
-            }
 
-            /* Add buttons: a circle next to the row; a labeled pill when the row is empty. */
+            /* Add buttons: a dashed skeleton of the element they create, flowing in
+               the row as its next item (the lists are display: contents). */
             .add-btn {
+                position: relative;
                 flex: none;
-                width: 48px;
-                height: 48px;
-                display: inline-flex;
+                display: flex;
+                flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 6px;
-                border: 1px dashed var(--muted);
-                border-radius: 24px;
+                gap: 8px;
+                margin: 0;
+                border: 1.5px dashed
+                    color-mix(in srgb, var(--muted) 55%, transparent);
                 background: transparent;
                 color: var(--muted);
                 font: inherit;
-                cursor: pointer;
+                text-align: left;
+
                 transition:
                     color 0.15s,
                     border-color 0.15s,
-                    background-color 0.15s;
+                    background-color 0.15s,
+                    transform 0.15s;
             }
             .add-btn:hover,
             .add-btn:focus-visible {
                 color: var(--text);
                 border-color: var(--accent);
-                background: var(--tile);
+                transform: translateY(-2px);
                 outline: none;
             }
             .add-btn svg {
@@ -243,16 +254,87 @@
                 height: 20px;
                 flex: none;
             }
-            .add-btn .lbl {
-                display: none;
+            .sk-bar {
+                max-width: 100%;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
             }
-            :is(.fav-list, .tile-list):empty + .add-btn {
-                width: auto;
-                height: 40px;
-                padding: 0 16px 0 12px;
+            .sk-ico,
+            .sk-thumb,
+            .sk-dot {
+                display: grid;
+                place-items: center;
+                background: var(--well);
             }
-            :is(.fav-list, .tile-list):empty + .add-btn .lbl {
-                display: inline;
+
+            /* Favorite skeleton: mirrors .fav > .tile in each style. */
+            .add-fav {
+                width: var(--tile-w);
+                padding: 14px 8px 10px;
+                border-radius: 14px;
+            }
+            .add-fav .sk-ico {
+                width: var(--icon);
+                height: var(--icon);
+                border-radius: 8px;
+            }
+            .add-fav.style-icon {
+                padding: calc(var(--icon) * 0.45 + 4px);
+            }
+            .add-fav.style-preview {
+                width: var(--card-w);
+                padding: 0;
+                gap: 0;
+                align-items: stretch;
+                justify-content: flex-start;
+                overflow: hidden;
+            }
+            .add-fav .sk-thumb {
+                aspect-ratio: 16 / 10;
+                border-bottom: 1.5px dashed
+                    color-mix(in srgb, var(--muted) 35%, transparent);
+            }
+            .add-fav .sk-meta {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 8px 10px;
+                min-width: 0;
+            }
+            .add-fav .sk-dot {
+                flex: none;
+                width: 16px;
+                height: 16px;
+                border-radius: 4px;
+            }
+
+            /* Tile skeleton: mirrors .tcard with an empty grid. */
+            .add-tile {
+                align-items: stretch;
+                justify-content: flex-start;
+                gap: 12px;
+                padding: 16px;
+                border-radius: 18px;
+            }
+            .add-tile .thead {
+                font-weight: 600;
+                font-size: 16px;
+                line-height: 1.3;
+            }
+            .add-tile .sk-plus {
+                position: absolute;
+                inset: 0;
+                display: grid;
+                place-items: center;
+            }
+            .add-tile .sk-plus svg {
+                width: 28px;
+                height: 28px;
+                padding: 6px;
+                box-sizing: content-box;
+                border-radius: 50%;
+                background: var(--tile);
             }
 
             /* ---------- Shortcut tiles (favorites + tile view) ---------- */
@@ -281,8 +363,6 @@
             }
             .fav > .tile:hover,
             .fav > .tile:focus-visible {
-                background: var(--tile-hover);
-                transform: translateY(-2px);
                 outline: none;
                 box-shadow: var(--shadow);
             }
@@ -361,18 +441,17 @@
             .tcard {
                 display: flex;
                 flex-direction: column;
-                gap: 8px;
-                padding: 10px 10px 10px;
-                border-radius: 16px;
+                gap: 12px;
+                padding: 16px;
+                border-radius: 18px;
                 background: var(--tile);
                 border: 1px solid var(--border);
-                cursor: pointer;
+
                 transition:
                     background-color 0.15s,
                     box-shadow 0.15s;
             }
             .tcard:hover {
-                background: var(--tile-hover);
                 box-shadow: var(--shadow);
             }
             .thead {
@@ -388,10 +467,10 @@
                 border: 0;
                 padding: 0;
                 background: none;
-                cursor: pointer;
+
                 color: var(--text);
                 font:
-                    600 13px/1.3 system-ui,
+                    600 16px/1.3 system-ui,
                     -apple-system,
                     "Segoe UI",
                     Roboto,
@@ -408,19 +487,22 @@
             }
             .tcount {
                 color: var(--muted);
-                font-size: 11px;
+                font-size: 12px;
             }
 
             /* Cell size per style: icons match the favorites row at the same size setting. */
-            .tile-list {
+            .tile-list,
+            .add-tile {
                 --cell: calc(var(--icon) + 24px);
                 --cell-h: calc(var(--icon) + 24px);
             }
-            .tile-list.style-label {
+            .tile-list.style-label,
+            .add-tile.style-label {
                 --cell: calc(var(--icon) + 48px);
                 --cell-h: calc(var(--icon) + 47px);
             }
-            .tile-list.style-preview {
+            .tile-list.style-preview,
+            .add-tile.style-preview {
                 --cell: calc(var(--icon) * 2 + 64px);
                 --cell-h: calc((var(--cell) - 8px) * 0.625 + 35px);
             }
@@ -449,7 +531,6 @@
             a.cell:hover,
             a.cell:focus-visible,
             .cell.more:hover {
-                background: var(--well);
                 outline: none;
             }
             a.cell:focus-visible {
@@ -491,7 +572,7 @@
             .cell.more {
                 border: 0;
                 background: none;
-                cursor: pointer;
+
                 font: inherit;
             }
             .cell.more > span {
@@ -544,7 +625,7 @@
                 background: var(--surface);
                 color: var(--muted);
                 box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
-                cursor: pointer;
+
                 opacity: 0;
                 transition:
                     opacity 0.15s,
@@ -569,6 +650,77 @@
             }
             .fav .delete:hover {
                 color: var(--danger);
+            }
+
+            /* Regular arrow cursor everywhere, links and buttons included. */
+            a,
+            button,
+            label,
+            summary,
+            select,
+            [draggable="true"],
+            input:is([type="radio"], [type="checkbox"], [type="range"]) {
+                cursor: default;
+            }
+
+            /* ---------- Spotlight border ----------
+               A soft glow on the border of every tile/favorite near the pointer.
+               app.js writes --mx/--my (pointer position relative to each element).
+               --spot is the fallback glow color. An element can paint its ring with
+               --spot-fill instead (any image): tile cards get a conic gradient of
+               their shortcuts' favicon colors, so the glow shifts hue as the
+               pointer moves around the card. */
+            :root {
+                --spot: #008080;
+                --spot-size: 220px;
+                --spot-width: 1.5px;
+            }
+            .fav > .tile,
+            .tcard,
+            .add-btn {
+                --spot-border: 1px; /* the element's own border width */
+                position: relative;
+                --mx: -9999px;
+                --my: -9999px;
+            }
+            .add-btn {
+                --spot-border: 1.5px;
+            }
+            .fav > .tile::after,
+            .tcard::after,
+            .add-btn::after {
+                content: "";
+                position: absolute;
+                inset: calc(
+                    -1 * var(--spot-border)
+                ); /* sit on top of the border */
+                border-radius: inherit;
+                padding: var(--spot-width);
+                background: var(--spot-fill, var(--spot));
+                /* Ring (full box minus content box), intersected with a soft
+                   circle around the pointer. */
+                mask:
+                    radial-gradient(
+                            var(--spot-size) circle at
+                                calc(var(--mx) + var(--spot-border))
+                                calc(var(--my) + var(--spot-border)),
+                            #000,
+                            transparent 70%
+                        )
+                        intersect,
+                    linear-gradient(#000 0 0) content-box exclude,
+                    linear-gradient(#000 0 0);
+                pointer-events: none;
+            }
+            /* Preview cards clip their thumbnail; clip at the border edge so the
+               ring (which overhangs the padding box) still shows. */
+            .style-preview .fav > .tile,
+            .add-fav.style-preview {
+                overflow: clip;
+                overflow-clip-margin: border-box;
+            }
+            .is-dragging :is(.fav > .tile, .tcard, .add-btn)::after {
+                display: none;
             }
 
             /* ---------- Drag & drop ---------- */
@@ -615,7 +767,7 @@
                 border-radius: 50%;
                 background: transparent;
                 color: var(--muted);
-                cursor: pointer;
+
                 transition:
                     color 0.15s,
                     border-color 0.15s,
@@ -696,7 +848,6 @@
                 opacity: 0;
                 inset: 0;
                 margin: 0;
-                cursor: pointer;
             }
             .seg span {
                 display: block;
@@ -793,7 +944,6 @@
                 background: transparent;
                 color: var(--text);
                 font: inherit;
-                cursor: pointer;
             }
             .btn:hover {
                 background: var(--tile-hover);
@@ -861,7 +1011,6 @@
                 border-radius: 8px;
                 background: transparent;
                 color: var(--muted);
-                cursor: pointer;
             }
             .icon-btn:hover {
                 background: var(--tile-hover);
@@ -900,18 +1049,7 @@
                     type="button"
                     title="Add tile"
                     aria-label="Add tile"
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    <span class="lbl">Add tile</span>
-                </button>
+                ></button>
             </section>
             <section class="row" id="favs-row" aria-label="Favorites">
                 <ul id="favs" class="fav-list"></ul>
@@ -921,18 +1059,7 @@
                     type="button"
                     title="Add favorite"
                     aria-label="Add favorite"
-                >
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                    >
-                        <path d="M12 5v14M5 12h14" />
-                    </svg>
-                    <span class="lbl">Add favorite</span>
-                </button>
+                ></button>
             </section>
         </main>
 

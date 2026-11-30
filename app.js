@@ -231,6 +231,7 @@
     } else {
       a.append(iconEl(f, name, "ico"), nameEl);
     }
+    spotFromItems(a, [f]);
 
     li.append(
       a,
@@ -301,6 +302,7 @@
     }
 
     card.append(head, grid);
+    spotFromItems(card, t.items.slice(0, shown));
     li.append(
       card,
       ctl("edit", "open", "Edit tile", t.title, ICON_EDIT),
@@ -309,15 +311,120 @@
     return li;
   }
 
+  // ---------- Favicon colors (tile spotlight) ----------
+  // A favicon's dominant color: the average of its opaque pixels, weighted
+  // toward saturated ones so grey/white backgrounds don't wash it out.
+  // null for monochrome icons, letters or load failures.
+  const iconColors = new Map(); // url -> Promise<string|null>
+  function iconColor(url) {
+    if (!hasChrome) return Promise.resolve(null);
+    let p = iconColors.get(url);
+    if (p) return p;
+    p = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const N = 16;
+          const c = document.createElement("canvas");
+          c.width = c.height = N;
+          const ctx = c.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, N, N);
+          const d = ctx.getImageData(0, 0, N, N).data;
+          let r = 0,
+            g = 0,
+            b = 0,
+            w = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 128) continue;
+            const max = Math.max(d[i], d[i + 1], d[i + 2]);
+            const min = Math.min(d[i], d[i + 1], d[i + 2]);
+            const sat = max ? (max - min) / max : 0;
+            if (sat < 0.25 || max < 40) continue; // grey, white or near-black
+            const k = sat * sat;
+            r += d[i] * k;
+            g += d[i + 1] * k;
+            b += d[i + 2] * k;
+            w += k;
+          }
+          resolve(
+            w
+              ? `rgb(${Math.round(r / w)} ${Math.round(g / w)} ${Math.round(b / w)})`
+              : null,
+          );
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = faviconUrl(url);
+    });
+    iconColors.set(url, p);
+    return p;
+  }
+
+  // Paint a card's spotlight with its shortcuts' colors (a favorite: its own
+  // favicon; a tile: the visible ones). No usable color keeps the default --spot.
+  function spotFromItems(card, items) {
+    Promise.all(items.map((f) => iconColor(f.url))).then((list) => {
+      const colors = [...new Set(list.filter(Boolean))];
+      if (!colors.length) return;
+      card.style.setProperty(
+        "--spot-fill",
+        colors.length === 1
+          ? colors[0]
+          : `conic-gradient(from 45deg, ${colors.join(", ")}, ${colors[0]})`,
+      );
+    });
+  }
+
+  // The add buttons are dashed skeletons of what they create, shaped to match
+  // the current style so they sit in the row like the next item.
+  const ICON_PLUS =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  const skelBar = (text) => {
+    const s = el("span", "sk-bar");
+    s.textContent = text;
+    return s;
+  };
+  const skelPlus = (cls) => {
+    const s = el("span", cls);
+    s.innerHTML = ICON_PLUS;
+    return s;
+  };
+
+  function renderAddFav(style) {
+    addFavBtn.className = "add-btn add-fav style-" + style;
+    if (style === "preview") {
+      const meta = el("span", "sk-meta");
+      meta.append(el("span", "sk-dot"), skelBar("Add favorite"));
+      addFavBtn.replaceChildren(skelPlus("sk-thumb"), meta);
+    } else {
+      addFavBtn.replaceChildren(skelPlus("sk-ico"));
+      if (style !== "icon") addFavBtn.append(skelBar("Add"));
+    }
+  }
+
+  function renderAddTile(style, cap) {
+    addTileBtn.className = "add-btn add-tile style-" + style;
+    const head = el("span", "thead");
+    head.append(skelBar("Add tile"));
+    const grid = el("span", "tgrid");
+    for (let i = 0; i < cap; i++) grid.append(el("span", "cell empty"));
+    addTileBtn.replaceChildren(head, grid, skelPlus("sk-plus"));
+  }
+
   function renderFavs() {
     const style = Starp.settings.favStyle;
     favList.className = "fav-list style-" + style;
     favList.replaceChildren(...favs.map((f) => shortcutEl(f, style)));
+    renderAddFav(style);
   }
 
   function renderTiles() {
-    tileList.className = "tile-list style-" + Starp.settings.tileStyle;
+    const { tileStyle, tileGrid } = Starp.settings;
+    tileList.className = "tile-list style-" + tileStyle;
     tileList.replaceChildren(...tiles.map(tileEl));
+    renderAddTile(tileStyle, Number(tileGrid) ** 2);
   }
 
   function renderTileView() {
@@ -713,6 +820,53 @@
       if (changed) renderAll();
     });
   }
+
+  // ---------- Spotlight border ----------
+  // Feed each tile/favorite the pointer position in its own coordinates; the
+  // CSS ring gradient is centered there, so nearby borders light up together.
+  const SPOT_SEL = ".fav > .tile, .tcard, .add-btn";
+  let spotX = null;
+  let spotY = null;
+  let spotFrame = 0;
+  function paintSpot() {
+    spotFrame = 0;
+    for (const n of document.querySelectorAll(SPOT_SEL)) {
+      if (spotX === null) {
+        n.style.removeProperty("--mx");
+        n.style.removeProperty("--my");
+        continue;
+      }
+      const r = n.getBoundingClientRect();
+      n.style.setProperty("--mx", spotX - r.left + "px");
+      n.style.setProperty("--my", spotY - r.top + "px");
+    }
+  }
+  const queueSpot = () => {
+    if (!spotFrame) spotFrame = requestAnimationFrame(paintSpot);
+  };
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType === "touch") return;
+      spotX = e.clientX;
+      spotY = e.clientY;
+      queueSpot();
+    },
+    { passive: true },
+  );
+  document.documentElement.addEventListener("pointerleave", () => {
+    spotX = spotY = null;
+    queueSpot();
+  });
+  // Elements move under a still pointer when scrolling or re-rendering.
+  document.addEventListener("scroll", queueSpot, {
+    passive: true,
+    capture: true,
+  });
+  new MutationObserver(queueSpot).observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
 
   renderAll();
   loadThumbs();
