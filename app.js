@@ -45,7 +45,9 @@
   let favs = [];
   let tiles = [];
   let thumbs = {}; // shortcut id -> data URL (preview style)
-  let editing = null; // { id } when editing, { tileId|null } when adding
+  // { id } when editing; { tileId|null } when adding; { newTile } when the
+  // shortcut starts a new tile (a tile never exists without a shortcut).
+  let editing = null;
   let openTileId = null; // tile shown in the tile view
   let drag = null; // { kind: 'fav'|'tile'|'item', id, drop }
 
@@ -69,6 +71,7 @@
       : [];
   }
 
+  // Tiles always hold at least one shortcut; empty ones are dropped.
   function cleanTiles(v) {
     return Array.isArray(v)
       ? v
@@ -78,6 +81,7 @@
             title: String(t.title || "Tile"),
             items: cleanShortcuts(t.items),
           }))
+          .filter((t) => t.items.length)
       : [];
   }
 
@@ -479,11 +483,19 @@
   }
 
   // ---------- Actions ----------
+  // A tile left without shortcuts goes away with its last one.
+  function dropIfEmpty(tile) {
+    if (tile.items.length) return;
+    const l = findTile(tile.id);
+    if (l) tiles.splice(l.index, 1);
+  }
+
   function removeShortcut(id) {
     const l = findShortcut(id);
     if (!l) return;
     l.arr.splice(l.index, 1);
     dropThumb(id);
+    if (l.tile) dropIfEmpty(l.tile);
     commit(l.tile ? "tiles" : "favs");
   }
 
@@ -492,7 +504,6 @@
     if (!l) return;
     const n = l.item.items.length;
     if (
-      n &&
       !confirm(
         `Delete tile "${l.item.title}" and its ${n} shortcut${n === 1 ? "" : "s"}?`,
       )
@@ -534,6 +545,7 @@
       l.arr.splice(l.index, 1);
       const dest = findTile(tileId)?.item || l.tile;
       insert(dest.items, l.item, pos === "into" ? null : target, pos);
+      dropIfEmpty(l.tile);
       commit("tiles");
     }
   }
@@ -559,12 +571,7 @@
   });
 
   addFavBtn.addEventListener("click", () => openDialog(null, null));
-  addTileBtn.addEventListener("click", () => {
-    const t = { id: uuid(), title: "New tile", items: [] };
-    tiles.push(t);
-    commit("tiles");
-    openTile(t.id, true);
-  });
+  addTileBtn.addEventListener("click", () => openDialog(null, null, true));
 
   // ---------- Drag & drop ----------
   let indicator = { el: null, cls: null };
@@ -690,14 +697,16 @@
   document.addEventListener("dragend", endDrag);
 
   // ---------- Shortcut dialog ----------
-  function openDialog(item, tileId) {
-    editing = item ? { id: item.id } : { tileId };
+  function openDialog(item, tileId, newTile = false) {
+    editing = item ? { id: item.id } : { tileId, newTile };
     const tile = tileId && findTile(tileId)?.item;
     dlgTitle.textContent = item
       ? "Edit shortcut"
-      : tile
-        ? `Add to “${tile.title}”`
-        : "Add favorite";
+      : newTile
+        ? "New tile"
+        : tile
+          ? `Add to “${tile.title}”`
+          : "Add favorite";
     fTitle.value = item ? item.title : "";
     fUrl.value = item ? item.url : "";
     fUrl.setCustomValidity("");
@@ -727,7 +736,15 @@
     } else {
       const item = { id: uuid(), title, url };
       const tile = editing.tileId && findTile(editing.tileId)?.item;
-      if (tile) {
+      if (editing.newTile) {
+        const t = { id: uuid(), title: "New tile", items: [item] };
+        tiles.push(t);
+        commit("tiles");
+        // Let this dialog close (and restore focus) before naming the tile.
+        dlg.addEventListener("close", () => openTile(t.id, true), {
+          once: true,
+        });
+      } else if (tile) {
         tile.items.push(item);
         commit("tiles");
       } else {
