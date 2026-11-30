@@ -1,6 +1,6 @@
 // Animated page backgrounds on a single shared canvas.
 //
-// One engine owns the canvas, the frame loop, resizing, theming and pausing;
+// One engine owns the canvas, the frame loop, resizing and pausing;
 // each scene only knows how to size itself and draw a frame. Only the active
 // scene is ever built, so unused backgrounds cost nothing.
 //
@@ -21,17 +21,17 @@
   const TAU = Math.PI * 2;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Colors come from CSS custom properties so they follow the page theme.
+  // Colors come from the --scene-* CSS custom properties. The background is
+  // always dark, independent of the page theme (which only styles the UI).
   const theme = {};
   function readTheme() {
     const cs = getComputedStyle(document.documentElement);
     const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
-    theme.bg = v("--bg", "#07080d");
-    theme.dot = v("--particle", "rgba(170, 190, 255, 0.8)");
-    theme.linkRgb = v("--link-rgb", "122, 162, 255");
-    theme.linkAlpha = parseFloat(v("--link-alpha", "0.22")) || 0.22;
-    theme.starRgb = v("--star-rgb", "225, 232, 255");
-    theme.light = cs.colorScheme === "light";
+    theme.bg = v("--scene-bg", "#07080d");
+    theme.dot = v("--scene-particle", "rgba(170, 190, 255, 0.8)");
+    theme.linkRgb = v("--scene-link-rgb", "122, 162, 255");
+    theme.linkAlpha = parseFloat(v("--scene-link-alpha", "0.22")) || 0.22;
+    theme.starRgb = v("--scene-star-rgb", "225, 232, 255");
     // Same color, fully transparent: gradients that fade to "transparent"
     // would otherwise blend through black and leave a gray band.
     ctx.fillStyle = theme.bg; // normalizes any CSS color to #rrggbb
@@ -288,7 +288,7 @@
       mAge = -1,
       nextMeteor = 3 + Math.random() * 5;
     const M_LIFE = 0.9;
-    // Seeded RNG for the pre-rendered layer, so a theme switch re-renders the
+    // Seeded RNG for the pre-rendered layer, so a re-render (resize) draws the
     // same sky instead of shuffling the stars.
     const seed = (Math.random() * 2 ** 32) >>> 0;
     let rs = seed;
@@ -308,10 +308,8 @@
       lctx.fillRect(0, 0, w, h);
 
       // Faint nebula glow.
-      const tints = theme.light
-        ? ["70, 100, 190", "120, 90, 200"]
-        : ["90, 110, 220", "140, 90, 210"];
-      const glowA = theme.light ? 0.06 : 0.09;
+      const tints = ["90, 110, 220", "140, 90, 210"];
+      const glowA = 0.09;
       for (let i = 0; i < 3; i++) {
         const cx = w * (0.15 + rand() * 0.7);
         const cy = h * (0.15 + rand() * 0.7);
@@ -386,10 +384,6 @@
         renderLayer(dpr);
       },
 
-      retheme(dpr) {
-        renderLayer(dpr);
-      },
-
       draw(t, dt) {
         ctx.drawImage(layer, 0, 0, w, h);
 
@@ -458,8 +452,7 @@
   // ---------------------------------------------------------------------------
   function Beams() {
     const COUNT = 6;
-    const DARK = ["122, 162, 255", "160, 120, 255", "90, 200, 255"];
-    const LIGHT = ["58, 102, 232", "120, 80, 220", "30, 140, 210"];
+    const PALETTE = ["122, 162, 255", "160, 120, 255", "90, 200, 255"];
     // Per beam: drift speeds/phases for center x, y and angle; width; color.
     const P = new Float32Array(COUNT * 8);
     for (let i = 0; i < COUNT; i++) {
@@ -481,8 +474,8 @@
       vignette = null;
 
     function build() {
-      const palette = theme.light ? LIGHT : DARK;
-      const peak = theme.light ? 0.14 : 0.24;
+      const palette = PALETTE;
+      const peak = 0.24;
       const m = Math.min(w, h);
       grads = [];
       widths = [];
@@ -525,17 +518,12 @@
         build();
       },
 
-      retheme() {
-        build();
-      },
-
       draw(t) {
         ctx.fillStyle = theme.bg;
         ctx.fillRect(0, 0, w, h);
 
-        // Additive light on dark; plain blending on light (adding would wash
-        // out to white).
-        ctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        // Additive light.
+        ctx.globalCompositeOperation = "lighter";
         for (let i = 0; i < COUNT; i++) {
           const o = i * 8;
           const cx = w * (0.5 + 0.42 * Math.sin(t * P[o] + P[o + 1]));
@@ -572,8 +560,7 @@
   // ---------------------------------------------------------------------------
   function Orbs() {
     const COUNT = 7;
-    const DARK = ["110, 140, 255", "170, 110, 255", "70, 190, 255", "255, 120, 200"];
-    const LIGHT = ["60, 100, 230", "130, 80, 220", "30, 140, 210", "220, 80, 160"];
+    const PALETTE = ["110, 140, 255", "170, 110, 255", "70, 190, 255", "255, 120, 200"];
     const SPRITE = 256;
     const MOTES_MAX = 160;
     const MOTE_AREA = 9000;
@@ -592,7 +579,7 @@
       P[o + 4] = 0.1 + Math.random() * 0.22; // radius, fraction of min side
       P[o + 5] = 0.15 + Math.random() * 0.25; // pulse speed (rad/s)
       P[o + 6] = Math.random() * TAU;
-      P[o + 7] = i % DARK.length;
+      P[o + 7] = i % PALETTE.length;
     }
 
     let w = 0,
@@ -614,8 +601,8 @@
       orr = new Float32Array(COUNT);
 
     function buildSprites() {
-      const palette = theme.light ? LIGHT : DARK;
-      const peak = theme.light ? 0.22 : 0.5;
+      const palette = PALETTE;
+      const peak = 0.5;
       sprites = palette.map((c) => {
         const s = document.createElement("canvas");
         s.width = s.height = SPRITE;
@@ -715,19 +702,14 @@
         build();
       },
 
-      retheme() {
-        build();
-      },
-
       draw(t, dt) {
         ctx.fillStyle = theme.bg;
         ctx.fillRect(0, 0, w, h);
 
-        // Orbs on their own layer: additive glow on dark, plain blending on
-        // light.
+        // Orbs on their own layer, with additive glow.
         lctx.globalCompositeOperation = "source-over";
         lctx.clearRect(0, 0, w, h);
-        lctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        lctx.globalCompositeOperation = "lighter";
         for (let i = 0; i < COUNT; i++) {
           const o = i * 8;
           const x = w * (0.5 + 0.45 * Math.sin(t * P[o] + P[o + 1]));
@@ -747,7 +729,7 @@
         lctx.fillStyle = grainGlint;
         lctx.fillRect(0, 0, w, h);
 
-        ctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        ctx.globalCompositeOperation = "lighter";
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(layer, 0, 0);
         ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
@@ -881,22 +863,11 @@
     document.hidden ? stop() : start();
   });
 
-  const retheme = () => {
-    readTheme();
-    if (scene.retheme) scene.retheme(Math.min(window.devicePixelRatio || 1, 2));
-    render(0);
-  };
-  matchMedia("(prefers-color-scheme: light)").addEventListener(
-    "change",
-    retheme,
-  );
-
   readTheme();
   use(window.Starp ? Starp.settings.background : "particles");
   if (window.Starp)
     Starp.onSettings((s, prev) => {
       if (s.background !== prev.background) use(s.background);
-      if (s.theme !== prev.theme) retheme();
     });
   start();
 })();

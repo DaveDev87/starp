@@ -13,14 +13,24 @@
         <!-- Blocking on purpose: applies theme and sizes before first paint. Tiny. -->
         <script src="settings.js"></script>
         <style>
+            /* ---------- Scene tokens ----------
+               The animated background is always dark, whatever the theme; only
+               the UI on top of it (tiles, favorites, panels) follows the theme.
+               --on-scene*: text drawn straight on the background. */
+            :root {
+                --scene-bg: #07080d;
+                --scene-particle: rgba(170, 190, 255, 0.8);
+                --scene-link-rgb: 122, 162, 255;
+                --scene-link-alpha: 0.22;
+                --scene-star-rgb: 225, 232, 255;
+                --on-scene: #e8eaf0;
+                --on-scene-muted: #8a8fa3;
+                --on-scene-accent: #7aa2ff;
+            }
+
             /* ---------- Theme tokens ---------- */
             :root {
                 color-scheme: dark;
-                --bg: #07080d;
-                --particle: rgba(170, 190, 255, 0.8);
-                --link-rgb: 122, 162, 255;
-                --link-alpha: 0.22;
-                --star-rgb: 225, 232, 255;
                 --tile: rgba(22, 25, 36, 0.88);
                 --tile-hover: rgba(34, 39, 56, 0.94);
                 --thumb-bg: #161a27;
@@ -38,11 +48,6 @@
             }
             :root[data-theme="light"] {
                 color-scheme: light;
-                --bg: #eef1f8;
-                --particle: rgba(55, 75, 140, 0.55);
-                --link-rgb: 70, 100, 190;
-                --link-alpha: 0.28;
-                --star-rgb: 50, 68, 130;
                 --tile: rgba(255, 255, 255, 0.9);
                 --tile-hover: #ffffff;
                 --thumb-bg: #e3e8f3;
@@ -61,11 +66,6 @@
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
-                    --bg: #eef1f8;
-                    --particle: rgba(55, 75, 140, 0.55);
-                    --link-rgb: 70, 100, 190;
-                    --link-alpha: 0.28;
-                    --star-rgb: 50, 68, 130;
                     --tile: rgba(255, 255, 255, 0.9);
                     --tile-hover: #ffffff;
                     --thumb-bg: #e3e8f3;
@@ -148,7 +148,7 @@
             body {
                 margin: 0;
                 height: 100%;
-                background: var(--bg);
+                background: var(--scene-bg);
                 color: var(--text);
             }
             body {
@@ -224,6 +224,12 @@
             /* Add buttons: a dashed skeleton of the element they create, flowing in
                the row as its next item (the lists are display: contents). */
             .add-btn {
+                /* Drawn straight on the (always dark) background, so it uses
+                   the scene colors instead of the theme's. */
+                --muted: var(--on-scene-muted);
+                --text: var(--on-scene);
+                --accent: var(--on-scene-accent);
+                --well: rgba(255, 255, 255, 0.05);
                 position: relative;
                 flex: none;
                 display: flex;
@@ -716,6 +722,13 @@
             }
             .add-btn {
                 --spot-border: 1.5px;
+                /* dark-theme glass whatever the theme: it sits on the background */
+                --glass-sheen: rgb(255 255 255 / 0.18);
+                --glass-rim: rgb(255 255 255 / 0.7);
+            }
+            :root[data-glass="subtle"] .add-btn {
+                --glass-sheen: rgb(255 255 255 / 0.1);
+                --glass-rim: rgb(255 255 255 / 0.45);
             }
             .fav > .tile::after,
             .tcard::after,
@@ -864,6 +877,11 @@
                 width: 40px;
                 height: 40px;
                 border: 1px solid transparent;
+            }
+            /* At rest it sits on the (always dark) background; on hover it gets
+               a themed tile surface, so the theme colors apply again. */
+            #gear:not(:hover, :focus-visible) {
+                color: var(--on-scene-muted);
             }
             #gear svg {
                 width: 20px;
