@@ -1,0 +1,65 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+Starp is a Manifest V3 Chrome extension that replaces the new tab page with tiles and favorites over an animated canvas background. It is plain HTML, CSS and JavaScript: no runtime dependencies, build step or test suite. `package.json` exists only for the lint and format tools.
+
+## Developing
+
+- Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json` or `background.js`.
+- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons, and there is no sync, favicon-colored spotlight or page preview. Keep every `chrome.*` call in page scripts behind that flag.
+- Install the tools with `pnpm install`. Run `pnpm check` (lint and format check, warnings fail) before finishing a change; `pnpm fmt` and `pnpm lint:fix` apply fixes.
+- Formatting is oxfmt (`.oxfmtrc.json`): 80 columns, with `newtab.html` indented 4 spaces. Keep CSS comments above a declaration, because comments between comma-separated values get pulled onto the same line.
+- Linting is oxlint (`.oxlintrc.json`) with `no-undef` on. A new script file that uses `Starp` must be added to the override that declares that global.
+
+## Architecture
+
+All markup and CSS live in `newtab.html`. The scripts are classic (not modules), each an IIFE, and share one global, `window.Starp`:
+
+| File             | Role                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `settings.js`    | Loaded blocking in `<head>` so settings apply before first paint. Owns settings and the storage helpers (`read`, `write`, `sync`, `onSettings`). |
+| `app.js`         | Tiles and favorites: model, rendering, dialogs, drag and drop, spotlight pointer tracking.                                                       |
+| `panel.js`       | Settings popover and the optional host permission request.                                                                                       |
+| `backgrounds.js` | Canvas engine and the background scenes.                                                                                                         |
+| `background.js`  | Service worker (unrelated to backgrounds) that captures page previews.                                                                           |
+
+### Data and storage
+
+Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut[] }[]`) and `settings`; a shortcut is `{ id, title, url }`. Favorites and tiles are separate collections, and nothing is dragged between them.
+
+- `localStorage` gives synchronous reads on page load and is mirrored to `chrome.storage.sync`. `Starp.sync` lets the remote value overwrite the local one whenever they differ.
+- Sync write errors are swallowed. Each key is a single sync item (8 KB quota), so an oversized write fails silently and the stale remote value replaces local data on the next load.
+- `cleanShortcuts` / `cleanTiles` in `app.js` rebuild objects field by field, so a new field must be added there or it is dropped on load and sync.
+- Legacy shapes are still migrated: folders inside `favorites` (before v1.3) and the single `size` / `style` settings (v1.1–1.2). Remote devices may still send them.
+- Preview thumbnails are device-local: `chrome.storage.local` under `thumb:<shortcut id>`. `app.js` drops them when a shortcut is removed or its URL changes.
+- `background.js` does not load `settings.js`. It reads `chrome.storage.sync` itself, so changes to key names or data shapes must be made there too. It captures only when a style is `preview` and the optional `<all_urls>` permission is granted.
+
+### Rendering
+
+Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-renders everything with `replaceChildren`. Listeners are therefore delegated to stable containers and dispatch on `data-action`.
+
+`shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are skeletons shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching skeleton change.
+
+### Adding a setting
+
+1. Add it to `OPTIONS` and `DEFAULTS` in `settings.js`.
+2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically.
+3. If CSS depends on it, set a `data-*` attribute in `apply()`. If rendered DOM depends on it, re-render from `Starp.onSettings` in `app.js`.
+
+### Styling
+
+- The canvas background is dark in every theme (`--scene-*`). Anything drawn straight on it (add buttons, the gear at rest) uses `--on-scene*` colors, not theme tokens.
+- Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. This includes the frosted-glass overrides. Edit both.
+- Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
+- `.fav > .tile`, `.tcard` and `.add-btn` use `::before` for the glass lens and `::after` for the spotlight ring, both driven by `--mx` / `--my` from `app.js` (`SPOT_SEL`).
+
+### Background scenes
+
+A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally with `fps` (frame cap) and `scale` (backing-store resolution). To add one, register it in `SCENES`, add it to `OPTIONS.background`, and add its radio. Setting values and labels can differ (`ripples` is shown as "Rain").
+
+- Draw in CSS pixels. After changing the context transform, restore it to `dprScale`.
+- Avoid per-frame allocations: preallocate typed arrays and batch draws into opacity buckets, as the existing scenes do.
+- With reduced motion, only one still frame is rendered (`clock = 10`), so a scene must look complete without animating.

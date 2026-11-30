@@ -790,7 +790,8 @@
                 background:
                     /* specular core: a white-hot glint where the light hits */
                     radial-gradient(
-                        circle var(--glass-core) at calc(var(--mx) + var(--spot-border))
+                        circle var(--glass-core) at
+                            calc(var(--mx) + var(--spot-border))
                             calc(var(--my) + var(--spot-border)),
                         rgb(255 255 255 / 0.95),
                         rgb(255 255 255 / var(--glass-core-mid)) 45%,
@@ -825,15 +826,16 @@
                     var(--glass-sheen),
                     transparent 70%
                 );
+                /* Inset shadows, in order: bright refraction along the
+                   top/left edge, a darker caustic along the opposite edge for
+                   depth, then light bleeding through the glass, tinted by the
+                   favicon. */
                 box-shadow:
-                    /* bright refraction along the top/left inner edge */
                     inset var(--glass-edge) var(--glass-edge) 0 -0.5px
                         var(--glass-rim),
-                    /* darker caustic along the opposite edge for depth */
                     inset calc(-1 * var(--glass-edge))
                         calc(-1 * var(--glass-edge)) 1px -0.5px
                         rgb(0 0 0 / var(--glass-shade)),
-                    /* light bleeding through the glass, tinted by the favicon */
                     inset 0 0 var(--glass-glow) -2px
                         color-mix(
                             in srgb,

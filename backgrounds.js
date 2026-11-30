@@ -560,7 +560,12 @@
   // ---------------------------------------------------------------------------
   function Orbs() {
     const COUNT = 7;
-    const PALETTE = ["110, 140, 255", "170, 110, 255", "70, 190, 255", "255, 120, 200"];
+    const PALETTE = [
+      "110, 140, 255",
+      "170, 110, 255",
+      "70, 190, 255",
+      "255, 120, 200",
+    ];
     const SPRITE = 256;
     const MOTES_MAX = 160;
     const MOTE_AREA = 9000;
@@ -714,7 +719,8 @@
           const o = i * 8;
           const x = w * (0.5 + 0.45 * Math.sin(t * P[o] + P[o + 1]));
           const y = h * (0.5 + 0.45 * Math.sin(t * P[o + 2] + P[o + 3]));
-          const r = m * P[o + 4] * (1 + 0.12 * Math.sin(t * P[o + 5] + P[o + 6]));
+          const r =
+            m * P[o + 4] * (1 + 0.12 * Math.sin(t * P[o + 5] + P[o + 6]));
           ox[i] = x;
           oy[i] = y;
           orr[i] = r;
