@@ -448,6 +448,15 @@
             }
 
             /* ---------- Tile cards ---------- */
+            /* Cards are as wide as their grid, so every tile has the same size
+               for a layout and long titles are cut off instead of widening it. */
+            .tcard,
+            .add-tile {
+                box-sizing: content-box;
+                width: calc(
+                    var(--cols) * var(--cell) + (var(--cols) - 1) * 4px
+                );
+            }
             .tcard {
                 display: flex;
                 flex-direction: column;
