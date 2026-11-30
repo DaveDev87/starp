@@ -368,6 +368,7 @@
     Promise.all(items.map((f) => iconColor(f.url))).then((list) => {
       const colors = [...new Set(list.filter(Boolean))];
       if (!colors.length) return;
+      card.style.setProperty("--spot-tint", colors[0]);
       card.style.setProperty(
         "--spot-fill",
         colors.length === 1

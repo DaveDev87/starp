@@ -657,11 +657,29 @@
                --spot is the fallback glow color. An element can paint its ring with
                --spot-fill instead (any image): tile cards get a conic gradient of
                their shortcuts' favicon colors, so the glow shifts hue as the
-               pointer moves around the card. */
+               pointer moves around the card.
+
+               Liquid glass: the ring carries a bright specular core right under
+               the pointer, and ::before lays a lens of glass over the surface
+               (a soft sheen plus refracted light along the inner rim, tinted with
+               --spot-tint), all fading out with the same pointer circle. */
             :root {
                 --spot: #008080;
                 --spot-size: 220px;
                 --spot-width: 1.5px;
+                --glass-size: 160px;
+                --glass-sheen: rgb(255 255 255 / 0.1);
+                --glass-rim: rgb(255 255 255 / 0.45);
+            }
+            :root[data-theme="light"] {
+                --glass-sheen: rgb(255 255 255 / 0.45);
+                --glass-rim: rgb(255 255 255 / 0.9);
+            }
+            @media (prefers-color-scheme: light) {
+                :root[data-theme="auto"] {
+                    --glass-sheen: rgb(255 255 255 / 0.45);
+                    --glass-rim: rgb(255 255 255 / 0.9);
+                }
             }
             .fav > .tile,
             .tcard,
@@ -684,7 +702,16 @@
                 ); /* sit on top of the border */
                 border-radius: inherit;
                 padding: var(--spot-width);
-                background: var(--spot-fill, var(--spot));
+                background:
+                    /* specular core: a white-hot glint where the light hits */
+                    radial-gradient(
+                        circle 36px at calc(var(--mx) + var(--spot-border))
+                            calc(var(--my) + var(--spot-border)),
+                        rgb(255 255 255 / 0.95),
+                        rgb(255 255 255 / 0.35) 45%,
+                        transparent 100%
+                    ),
+                    var(--spot-fill, var(--spot));
                 /* Ring (full box minus content box), intersected with a soft
                    circle around the pointer. */
                 mask:
@@ -700,6 +727,38 @@
                     linear-gradient(#000 0 0);
                 pointer-events: none;
             }
+            /* Glass lens over the surface near the pointer. */
+            .fav > .tile::before,
+            .tcard::before,
+            .add-btn::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                border-radius: inherit;
+                background: radial-gradient(
+                    var(--glass-size) circle at var(--mx) var(--my),
+                    var(--glass-sheen),
+                    transparent 70%
+                );
+                box-shadow:
+                    /* bright refraction along the top/left inner edge */
+                    inset 1px 1px 0 -0.5px var(--glass-rim),
+                    /* darker caustic along the opposite edge for depth */
+                    inset -1px -1px 1px -0.5px rgb(0 0 0 / 0.25),
+                    /* light bleeding through the glass, tinted by the favicon */
+                    inset 0 0 14px -2px
+                        color-mix(
+                            in srgb,
+                            var(--spot-tint, var(--spot)) 55%,
+                            transparent
+                        );
+                mask: radial-gradient(
+                    var(--spot-size) circle at var(--mx) var(--my),
+                    #000,
+                    transparent 70%
+                );
+                pointer-events: none;
+            }
             /* Preview cards clip their thumbnail; clip at the border edge so the
                ring (which overhangs the padding box) still shows. */
             .style-preview .fav > .tile,
@@ -707,6 +766,7 @@
                 overflow: clip;
                 overflow-clip-margin: border-box;
             }
+            .is-dragging :is(.fav > .tile, .tcard, .add-btn)::before,
             .is-dragging :is(.fav > .tile, .tcard, .add-btn)::after {
                 display: none;
             }
