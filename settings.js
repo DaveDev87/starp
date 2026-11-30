@@ -4,19 +4,25 @@
 // Storage strategy: localStorage for synchronous reads on page load, mirrored to
 // chrome.storage.sync so data follows the user across devices and open tabs.
 window.Starp = (() => {
-  'use strict';
+  "use strict";
 
-  const hasChrome = typeof chrome !== 'undefined' && !!(chrome.storage && chrome.runtime && chrome.runtime.id);
+  const hasChrome =
+    typeof chrome !== "undefined" &&
+    !!(chrome.storage && chrome.runtime && chrome.runtime.id);
 
   function read(key, fallback) {
     try {
       const v = JSON.parse(localStorage.getItem(key));
       return v ?? fallback;
-    } catch { return fallback; }
+    } catch {
+      return fallback;
+    }
   }
 
   function write(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
     if (hasChrome) chrome.storage.sync.set({ [key]: value }).catch(() => {});
   }
 
@@ -24,44 +30,59 @@ window.Starp = (() => {
   function sync(key, getLocal, onRemote) {
     if (!hasChrome) return;
     const applyRemote = (v) => {
-      if (v === undefined || JSON.stringify(v) === JSON.stringify(getLocal())) return;
-      try { localStorage.setItem(key, JSON.stringify(v)); } catch {}
+      if (v === undefined || JSON.stringify(v) === JSON.stringify(getLocal()))
+        return;
+      try {
+        localStorage.setItem(key, JSON.stringify(v));
+      } catch {}
       onRemote(v);
     };
-    chrome.storage.sync.get(key).then((r) => {
-      if (r[key] !== undefined) applyRemote(r[key]);
-      else chrome.storage.sync.set({ [key]: getLocal() }).catch(() => {});
-    }).catch(() => {});
+    chrome.storage.sync
+      .get(key)
+      .then((r) => {
+        if (r[key] !== undefined) applyRemote(r[key]);
+        else chrome.storage.sync.set({ [key]: getLocal() }).catch(() => {});
+      })
+      .catch(() => {});
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area === 'sync' && changes[key]) applyRemote(changes[key].newValue);
+      if (area === "sync" && changes[key]) applyRemote(changes[key].newValue);
     });
   }
 
   // ---- Settings ----
-  const SIZES = ['small', 'medium', 'big', 'xl'];
-  const STYLES = ['icon', 'label', 'preview'];
+  const SIZES = ["small", "medium", "big", "xl"];
+  const STYLES = ["icon", "label", "preview"];
   const OPTIONS = {
-    theme: ['dark', 'light', 'auto'],
+    theme: ["dark", "light", "auto"],
     favSize: SIZES,
     favStyle: STYLES,
     tileSize: SIZES,
     tileStyle: STYLES,
-    tileGrid: ['2', '3'],
+    tileGrid: ["2", "3"],
   };
-  const DEFAULTS = { theme: 'dark', favSize: 'medium', favStyle: 'label', tileSize: 'medium', tileStyle: 'icon', tileGrid: '2' };
+  const DEFAULTS = {
+    theme: "dark",
+    favSize: "medium",
+    favStyle: "label",
+    tileSize: "medium",
+    tileStyle: "icon",
+    tileGrid: "2",
+  };
 
   function clean(raw) {
     const out = { ...DEFAULTS };
-    if (raw && typeof raw === 'object') {
+    if (raw && typeof raw === "object") {
       // v1.1–1.2 had a single size/style for everything: carry it over to favorites.
-      if (raw.favSize === undefined && raw.size !== undefined) raw = { ...raw, favSize: raw.size };
-      if (raw.favStyle === undefined && raw.style !== undefined) raw = { ...raw, favStyle: raw.style };
+      if (raw.favSize === undefined && raw.size !== undefined)
+        raw = { ...raw, favSize: raw.size };
+      if (raw.favStyle === undefined && raw.style !== undefined)
+        raw = { ...raw, favStyle: raw.style };
       for (const k in OPTIONS) if (OPTIONS[k].includes(raw[k])) out[k] = raw[k];
     }
     return out;
   }
 
-  let settings = clean(read('settings', null));
+  let settings = clean(read("settings", null));
   const listeners = new Set();
   const root = document.documentElement;
 
@@ -79,25 +100,38 @@ window.Starp = (() => {
 
   apply();
 
-  sync('settings', () => settings, (v) => {
-    const prev = settings;
-    settings = clean(v);
-    emit(prev);
-  });
+  sync(
+    "settings",
+    () => settings,
+    (v) => {
+      const prev = settings;
+      settings = clean(v);
+      emit(prev);
+    },
+  );
 
   return {
     hasChrome,
     read,
     write,
     sync,
-    get settings() { return settings; },
+    get settings() {
+      return settings;
+    },
     setSetting(key, value) {
-      if (!OPTIONS[key] || !OPTIONS[key].includes(value) || settings[key] === value) return;
+      if (
+        !OPTIONS[key] ||
+        !OPTIONS[key].includes(value) ||
+        settings[key] === value
+      )
+        return;
       const prev = settings;
       settings = { ...settings, [key]: value };
-      write('settings', settings);
+      write("settings", settings);
       emit(prev);
     },
-    onSettings(fn) { listeners.add(fn); },
+    onSettings(fn) {
+      listeners.add(fn);
+    },
   };
 })();
