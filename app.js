@@ -844,7 +844,7 @@
   // ---------- Spotlight border ----------
   // Feed each tile/favorite the pointer position in its own coordinates; the
   // CSS ring gradient is centered there, so nearby borders light up together.
-  const SPOT_SEL = ".fav > .tile, .tcard, .add-btn";
+  const SPOT_SEL = ".fav > .tile, .tcard, .search, .add-btn";
   let spotX = null;
   let spotY = null;
   let spotFrame = 0;

@@ -61,6 +61,7 @@ window.Starp = (() => {
     tileSize: SIZES,
     tileStyle: STYLES,
     tileGrid: ["2", "3"],
+    searchEngine: ["google", "youtube", "wallhaven"],
   };
   const DEFAULTS = {
     theme: "dark",
@@ -71,6 +72,7 @@ window.Starp = (() => {
     tileSize: "medium",
     tileStyle: "icon",
     tileGrid: "2",
+    searchEngine: "google",
   };
 
   function clean(raw) {

@@ -23,7 +23,13 @@
   },
   "overrides": [
     {
-      "files": ["app.js", "backgrounds.js", "panel.js", "settings.js"],
+      "files": [
+        "app.js",
+        "backgrounds.js",
+        "panel.js",
+        "search.js",
+        "settings.js"
+      ],
       "globals": {
         "Starp": "readonly"
       }
