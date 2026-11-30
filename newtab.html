@@ -20,6 +20,7 @@
                 --particle: rgba(170, 190, 255, 0.8);
                 --link-rgb: 122, 162, 255;
                 --link-alpha: 0.22;
+                --star-rgb: 225, 232, 255;
                 --tile: rgba(22, 25, 36, 0.88);
                 --tile-hover: rgba(34, 39, 56, 0.94);
                 --thumb-bg: #161a27;
@@ -41,6 +42,7 @@
                 --particle: rgba(55, 75, 140, 0.55);
                 --link-rgb: 70, 100, 190;
                 --link-alpha: 0.28;
+                --star-rgb: 50, 68, 130;
                 --tile: rgba(255, 255, 255, 0.9);
                 --tile-hover: #ffffff;
                 --thumb-bg: #e3e8f3;
@@ -63,6 +65,7 @@
                     --particle: rgba(55, 75, 140, 0.55);
                     --link-rgb: 70, 100, 190;
                     --link-alpha: 0.28;
+                    --star-rgb: 50, 68, 130;
                     --tile: rgba(255, 255, 255, 0.9);
                     --tile-hover: #ffffff;
                     --thumb-bg: #e3e8f3;
@@ -1092,6 +1095,40 @@
                 </div>
             </fieldset>
 
+            <fieldset class="group">
+                <legend>Background</legend>
+                <div class="seg">
+                    <label
+                        ><input
+                            type="radio"
+                            name="background"
+                            value="particles"
+                        /><span>Particles</span></label
+                    >
+                    <label
+                        ><input
+                            type="radio"
+                            name="background"
+                            value="ripples"
+                        /><span>Rain</span></label
+                    >
+                    <label
+                        ><input
+                            type="radio"
+                            name="background"
+                            value="space"
+                        /><span>Space</span></label
+                    >
+                    <label
+                        ><input
+                            type="radio"
+                            name="background"
+                            value="beams"
+                        /><span>Beams</span></label
+                    >
+                </div>
+            </fieldset>
+
             <h3>Tiles</h3>
             <fieldset class="group">
                 <legend>Icon size</legend>
@@ -1335,6 +1372,6 @@
 
         <script src="app.js"></script>
         <script src="panel.js"></script>
-        <script src="particles.js"></script>
+        <script src="backgrounds.js"></script>
     </body>
 </html>

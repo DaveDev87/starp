@@ -1,0 +1,667 @@
+// Animated page backgrounds on a single shared canvas.
+//
+// One engine owns the canvas, the frame loop, resizing, theming and pausing;
+// each scene only knows how to size itself and draw a frame. Only the active
+// scene is ever built, so unused backgrounds cost nothing.
+//
+// Perf notes (all scenes):
+//  - Typed arrays / preallocated pools: no per-frame allocations, no GC churn.
+//  - Opaque 2D context (alpha:false) lets the compositor skip blending.
+//  - Strokes and fills are batched into a handful of opacity buckets, so a
+//    frame is a few draw calls no matter how many elements are on screen.
+//  - Per-scene frame caps and backing-store scale (soft scenes render at a
+//    fraction of the resolution and let the GPU upscale them).
+//  - The loop stops when the tab is hidden; prefers-reduced-motion renders a
+//    single still frame.
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("bg");
+  const ctx = canvas.getContext("2d", { alpha: false, desynchronized: true });
+  const TAU = Math.PI * 2;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // Colors come from CSS custom properties so they follow the page theme.
+  const theme = {};
+  function readTheme() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    theme.bg = v("--bg", "#07080d");
+    theme.dot = v("--particle", "rgba(170, 190, 255, 0.8)");
+    theme.linkRgb = v("--link-rgb", "122, 162, 255");
+    theme.linkAlpha = parseFloat(v("--link-alpha", "0.22")) || 0.22;
+    theme.starRgb = v("--star-rgb", "225, 232, 255");
+    theme.light = cs.colorScheme === "light";
+    // Same color, fully transparent: gradients that fade to "transparent"
+    // would otherwise blend through black and leave a gray band.
+    ctx.fillStyle = theme.bg; // normalizes any CSS color to #rrggbb
+    const hex = /^#([0-9a-f]{6})$/i.exec(ctx.fillStyle);
+    const n = hex ? parseInt(hex[1], 16) : 0;
+    theme.bgClear = `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, 0)`;
+  }
+
+  // Shared helper: N reusable flat arrays used as opacity buckets.
+  const makeBuckets = (n) => Array.from({ length: n }, () => []);
+  const clearBuckets = (b) => {
+    for (let i = 0; i < b.length; i++) b[i].length = 0;
+  };
+
+  // ---------------------------------------------------------------------------
+  // Particles (default): drifting dots linked by proximity.
+  // ---------------------------------------------------------------------------
+  function Particles() {
+    const LINK_DIST = 130;
+    const LINK_DIST2 = LINK_DIST * LINK_DIST;
+    const BUCKETS = 5;
+    const SPEED = 18; // px per second (max)
+    const MAX = 140;
+    const AREA_PER = 11000;
+    const buckets = makeBuckets(BUCKETS);
+    let w = 0,
+      h = 0,
+      n = 0,
+      px,
+      py,
+      vx,
+      vy;
+
+    return {
+      resize(W, H) {
+        w = W;
+        h = H;
+        const oldN = n,
+          ox = px,
+          oy = py,
+          ovx = vx,
+          ovy = vy;
+        n = Math.min(MAX, Math.round((w * h) / AREA_PER));
+        px = new Float32Array(n);
+        py = new Float32Array(n);
+        vx = new Float32Array(n);
+        vy = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          if (i < oldN) {
+            // keep existing particles on resize
+            px[i] = ox[i] % w;
+            py[i] = oy[i] % h;
+            vx[i] = ovx[i];
+            vy[i] = ovy[i];
+          } else {
+            px[i] = Math.random() * w;
+            py[i] = Math.random() * h;
+            const a = Math.random() * TAU;
+            const s = (0.3 + Math.random() * 0.7) * SPEED;
+            vx[i] = Math.cos(a) * s;
+            vy[i] = Math.sin(a) * s;
+          }
+        }
+      },
+
+      draw(t, dt) {
+        for (let i = 0; i < n; i++) {
+          let x = px[i] + vx[i] * dt;
+          let y = py[i] + vy[i] * dt;
+          if (x < 0) {
+            x = -x;
+            vx[i] = -vx[i];
+          } else if (x > w) {
+            x = 2 * w - x;
+            vx[i] = -vx[i];
+          }
+          if (y < 0) {
+            y = -y;
+            vy[i] = -vy[i];
+          } else if (y > h) {
+            y = 2 * h - y;
+            vy[i] = -vy[i];
+          }
+          px[i] = x;
+          py[i] = y;
+        }
+
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Links, grouped into opacity buckets to minimize state changes.
+        clearBuckets(buckets);
+        for (let i = 0; i < n; i++) {
+          const xi = px[i],
+            yi = py[i];
+          for (let j = i + 1; j < n; j++) {
+            const dx = xi - px[j];
+            if (dx > LINK_DIST || dx < -LINK_DIST) continue;
+            const dy = yi - py[j];
+            const d2 = dx * dx + dy * dy;
+            if (d2 < LINK_DIST2) {
+              const b = Math.min(
+                BUCKETS - 1,
+                ((1 - Math.sqrt(d2) / LINK_DIST) * BUCKETS) | 0,
+              );
+              buckets[b].push(i, j);
+            }
+          }
+        }
+        ctx.lineWidth = 1;
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.strokeStyle = `rgba(${theme.linkRgb}, ${((b + 1) / BUCKETS) * theme.linkAlpha})`;
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k += 2) {
+            const i = list[k],
+              j = list[k + 1];
+            ctx.moveTo(px[i], py[i]);
+            ctx.lineTo(px[j], py[j]);
+          }
+          ctx.stroke();
+        }
+
+        // Dots, one path.
+        ctx.fillStyle = theme.dot;
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) ctx.rect(px[i] - 1, py[i] - 1, 2, 2);
+        ctx.fill();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Ripples: rain drops landing on a still pond, seen at a slight angle.
+  // ---------------------------------------------------------------------------
+  function Ripples() {
+    const POOL = 48; // max live drops
+    const LIFE = 3.2; // seconds a drop's rings stay visible
+    const SPEED = 46; // ring growth, px per second
+    const RINGS = 3; // concentric rings per drop
+    const GAP = 0.32; // seconds between rings of one drop
+    const SQUASH = 0.6; // vertical scale: perspective of a pond
+    const BUCKETS = 6;
+    const buckets = makeBuckets(BUCKETS);
+    const rx = new Float32Array(POOL);
+    const ry = new Float32Array(POOL);
+    const age = new Float32Array(POOL).fill(LIFE); // >= LIFE means free
+    const amp = new Float32Array(POOL);
+    const splash = []; // reused: tiny impact dots (rarely more than a couple)
+    let w = 0,
+      h = 0,
+      rate = 2,
+      spawnAcc = 0;
+
+    function spawn() {
+      for (let i = 0; i < POOL; i++) {
+        if (age[i] < LIFE) continue;
+        rx[i] = Math.random() * w;
+        ry[i] = Math.random() * h;
+        age[i] = 0;
+        amp[i] = 0.55 + Math.random() * 0.45; // drop size variety
+        return;
+      }
+    }
+
+    return {
+      resize(W, H) {
+        w = W;
+        h = H;
+        // ~2 drops/s on a laptop screen, more on large displays.
+        rate = Math.max(1.2, Math.min(5, (w * h) / 500000));
+        if (!age.some((a) => a < LIFE))
+          for (let i = 0; i < Math.round(rate * 2); i++) {
+            spawn();
+            age[i] = Math.random() * LIFE; // pre-warm: start mid-shower
+          }
+      },
+
+      draw(t, dt) {
+        spawnAcc += dt * rate;
+        while (spawnAcc >= 1) {
+          spawnAcc -= 1;
+          spawn();
+        }
+
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        clearBuckets(buckets);
+        splash.length = 0;
+        for (let i = 0; i < POOL; i++) {
+          const a = (age[i] += dt);
+          if (a >= LIFE) continue;
+          if (a < 0.18) splash.push(i, 1 - a / 0.18);
+          for (let k = 0; k < RINGS; k++) {
+            const ak = a - k * GAP;
+            if (ak <= 0) break;
+            const r = ak * SPEED * (1 - k * 0.12);
+            const fade = 1 - a / LIFE;
+            const alpha = fade * fade * amp[i] * (1 - k * 0.28);
+            const b = Math.min(BUCKETS - 1, (alpha * BUCKETS) | 0);
+            if (b >= 0) buckets[b].push(rx[i], ry[i], r);
+          }
+        }
+
+        ctx.lineWidth = 1.4;
+        const base = Math.min(1, theme.linkAlpha * 4);
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.strokeStyle = `rgba(${theme.linkRgb}, ${((b + 0.5) / BUCKETS) * base})`;
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k += 3) {
+            const x = list[k],
+              y = list[k + 1],
+              r = list[k + 2];
+            ctx.moveTo(x + r, y);
+            ctx.ellipse(x, y, r, r * SQUASH, 0, 0, TAU);
+          }
+          ctx.stroke();
+        }
+
+        for (let k = 0; k < splash.length; k += 2) {
+          const i = splash[k];
+          ctx.fillStyle = `rgba(${theme.linkRgb}, ${splash[k + 1] * base})`;
+          ctx.fillRect(rx[i] - 1, ry[i] - 1, 2, 2);
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Space: a still star field where a share of stars twinkle, plus the odd
+  // shooting star. Static stars and nebula are pre-rendered once per resize.
+  // ---------------------------------------------------------------------------
+  function Space() {
+    const MAX = 900;
+    const AREA_PER = 1800;
+    const TWINKLE_SHARE = 0.35;
+    const BUCKETS = 8;
+    const buckets = makeBuckets(BUCKETS);
+    const layer = document.createElement("canvas");
+    const lctx = layer.getContext("2d", { alpha: false });
+    let w = 0,
+      h = 0,
+      tn = 0; // twinkling star count
+    let tx, ty, ts, tb, tf, tp; // twinkler position, size, base alpha, freq, phase
+    // Shooting star state.
+    let mx = 0,
+      my = 0,
+      mvx = 0,
+      mvy = 0,
+      mAge = -1,
+      nextMeteor = 3 + Math.random() * 5;
+    const M_LIFE = 0.9;
+    // Seeded RNG for the pre-rendered layer, so a theme switch re-renders the
+    // same sky instead of shuffling the stars.
+    const seed = (Math.random() * 2 ** 32) >>> 0;
+    let rs = seed;
+    const rand = () => {
+      rs = (rs + 0x6d2b79f5) | 0;
+      let x = Math.imul(rs ^ (rs >>> 15), 1 | rs);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+
+    function renderLayer(dpr) {
+      layer.width = Math.round(w * dpr);
+      layer.height = Math.round(h * dpr);
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rs = seed;
+      lctx.fillStyle = theme.bg;
+      lctx.fillRect(0, 0, w, h);
+
+      // Faint nebula glow.
+      const tints = theme.light
+        ? ["70, 100, 190", "120, 90, 200"]
+        : ["90, 110, 220", "140, 90, 210"];
+      const glowA = theme.light ? 0.06 : 0.09;
+      for (let i = 0; i < 3; i++) {
+        const cx = w * (0.15 + rand() * 0.7);
+        const cy = h * (0.15 + rand() * 0.7);
+        const r = Math.max(w, h) * (0.25 + rand() * 0.25);
+        const g = lctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        g.addColorStop(0, `rgba(${tints[i % 2]}, ${glowA})`);
+        g.addColorStop(1, `rgba(${tints[i % 2]}, 0)`);
+        lctx.fillStyle = g;
+        lctx.fillRect(0, 0, w, h);
+      }
+
+      // Static stars, bucketed by brightness.
+      const total = Math.min(MAX, Math.round((w * h) / AREA_PER));
+      const still = total - tn;
+      clearBuckets(buckets);
+      for (let i = 0; i < still; i++) {
+        const a = rand() ** 2.2; // mostly faint
+        const b = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+        const s = a > 0.75 ? 1.6 : a > 0.35 ? 1.2 : 0.9;
+        buckets[b].push(rand() * w, rand() * h, s);
+      }
+      for (let b = 0; b < BUCKETS; b++) {
+        const list = buckets[b];
+        if (!list.length) continue;
+        lctx.fillStyle = `rgba(${theme.starRgb}, ${0.15 + ((b + 1) / BUCKETS) * 0.75})`;
+        lctx.beginPath();
+        for (let k = 0; k < list.length; k += 3) {
+          const s = list[k + 2];
+          lctx.rect(list[k] - s / 2, list[k + 1] - s / 2, s, s);
+        }
+        lctx.fill();
+      }
+    }
+
+    function launchMeteor() {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const ang = (0.18 + Math.random() * 0.25) * Math.PI; // downward slant
+      const speed = 700 + Math.random() * 400;
+      mx = w * (0.15 + Math.random() * 0.7);
+      my = h * Math.random() * 0.4;
+      mvx = Math.cos(ang) * speed * dir;
+      mvy = Math.sin(ang) * speed;
+      mAge = 0;
+    }
+
+    return {
+      // Twinkling is slow: 30fps is plenty, except while a meteor streaks by.
+      get fps() {
+        return mAge >= 0 ? 0 : 30;
+      },
+
+      resize(W, H, dpr) {
+        w = W;
+        h = H;
+        const total = Math.min(MAX, Math.round((w * h) / AREA_PER));
+        tn = Math.round(total * TWINKLE_SHARE);
+        tx = new Float32Array(tn);
+        ty = new Float32Array(tn);
+        ts = new Float32Array(tn);
+        tb = new Float32Array(tn);
+        tf = new Float32Array(tn);
+        tp = new Float32Array(tn);
+        for (let i = 0; i < tn; i++) {
+          tx[i] = Math.random() * w;
+          ty[i] = Math.random() * h;
+          const big = Math.random() < 0.12;
+          ts[i] = big ? 2 : 1.3;
+          tb[i] = big ? 1 : 0.5 + Math.random() * 0.5;
+          tf[i] = 0.6 + Math.random() * 2.2; // rad/s
+          tp[i] = Math.random() * TAU;
+        }
+        renderLayer(dpr);
+      },
+
+      retheme(dpr) {
+        renderLayer(dpr);
+      },
+
+      draw(t, dt) {
+        ctx.drawImage(layer, 0, 0, w, h);
+
+        clearBuckets(buckets);
+        for (let i = 0; i < tn; i++) {
+          const s = 0.5 + 0.5 * Math.sin(t * tf[i] + tp[i]);
+          const a = tb[i] * (0.08 + 0.92 * s * s * s); // long dim, short peaks
+          const b = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+          buckets[b].push(i);
+        }
+        for (let b = 1; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.fillStyle = `rgba(${theme.starRgb}, ${(b + 1) / BUCKETS})`;
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k++) {
+            const i = list[k],
+              x = tx[i],
+              y = ty[i],
+              s = ts[i];
+            ctx.rect(x - s / 2, y - s / 2, s, s);
+            // Brightest big stars flare into a small cross.
+            if (s > 1.5 && b >= BUCKETS - 2) {
+              ctx.rect(x - 4, y - 0.4, 8, 0.8);
+              ctx.rect(x - 0.4, y - 4, 0.8, 8);
+            }
+          }
+          ctx.fill();
+        }
+
+        // Shooting star.
+        if (mAge < 0) {
+          nextMeteor -= dt;
+          if (nextMeteor <= 0 && !reduceMotion) launchMeteor();
+        }
+        if (mAge >= 0) {
+          mAge += dt;
+          mx += mvx * dt;
+          my += mvy * dt;
+          if (mAge >= M_LIFE) {
+            mAge = -1;
+            nextMeteor = 5 + Math.random() * 9;
+          } else {
+            const fade = Math.sin((mAge / M_LIFE) * Math.PI);
+            const len = 0.12; // tail length in seconds of travel
+            const ex = mx - mvx * len,
+              ey = my - mvy * len;
+            const g = ctx.createLinearGradient(mx, my, ex, ey);
+            g.addColorStop(0, `rgba(${theme.starRgb}, ${0.9 * fade})`);
+            g.addColorStop(1, `rgba(${theme.starRgb}, 0)`);
+            ctx.strokeStyle = g;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Beams: soft bands of light sweeping slowly and glowing where they cross.
+  // Everything is blurry by design, so it renders at a quarter resolution.
+  // ---------------------------------------------------------------------------
+  function Beams() {
+    const COUNT = 6;
+    const DARK = ["122, 162, 255", "160, 120, 255", "90, 200, 255"];
+    const LIGHT = ["58, 102, 232", "120, 80, 220", "30, 140, 210"];
+    // Per beam: drift speeds/phases for center x, y and angle; width; color.
+    const P = new Float32Array(COUNT * 8);
+    for (let i = 0; i < COUNT; i++) {
+      const o = i * 8;
+      P[o] = 0.02 + Math.random() * 0.04; // x speed
+      P[o + 1] = Math.random() * TAU;
+      P[o + 2] = 0.02 + Math.random() * 0.04; // y speed
+      P[o + 3] = Math.random() * TAU;
+      P[o + 4] = 0.03 + Math.random() * 0.05; // angle speed
+      P[o + 5] = Math.random() * TAU;
+      P[o + 6] = (i / COUNT) * Math.PI + Math.random() * 0.3; // base angle
+      P[o + 7] = 0.05 + Math.random() * 0.1; // width, fraction of min side
+    }
+    let w = 0,
+      h = 0,
+      diag = 0,
+      grads = [],
+      widths = [],
+      vignette = null;
+
+    function build() {
+      const palette = theme.light ? LIGHT : DARK;
+      const peak = theme.light ? 0.14 : 0.24;
+      const m = Math.min(w, h);
+      grads = [];
+      widths = [];
+      for (let i = 0; i < COUNT; i++) {
+        const bw = m * P[i * 8 + 7];
+        const c = palette[i % palette.length];
+        // Gradient in the beam's local space (across its width); the canvas
+        // transform moves it with the beam, so it's built once, not per frame.
+        const g = ctx.createLinearGradient(0, -bw / 2, 0, bw / 2);
+        g.addColorStop(0, `rgba(${c}, 0)`);
+        g.addColorStop(0.3, `rgba(${c}, ${peak * 0.3})`);
+        g.addColorStop(0.46, `rgba(${c}, ${peak * 0.85})`);
+        g.addColorStop(0.5, `rgba(${c}, ${peak})`);
+        g.addColorStop(0.54, `rgba(${c}, ${peak * 0.85})`);
+        g.addColorStop(0.7, `rgba(${c}, ${peak * 0.3})`);
+        g.addColorStop(1, `rgba(${c}, 0)`);
+        grads.push(g);
+        widths.push(bw);
+      }
+      // Darken toward the edges so beams fade out instead of hard-cutting.
+      vignette = ctx.createRadialGradient(
+        w / 2,
+        h / 2,
+        m * 0.2,
+        w / 2,
+        h / 2,
+        diag / 2,
+      );
+      vignette.addColorStop(0, theme.bgClear);
+      vignette.addColorStop(1, theme.bg);
+    }
+
+    return {
+      scale: 0.25,
+
+      resize(W, H) {
+        w = W;
+        h = H;
+        diag = Math.hypot(w, h);
+        build();
+      },
+
+      retheme() {
+        build();
+      },
+
+      draw(t) {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Additive light on dark; plain blending on light (adding would wash
+        // out to white).
+        ctx.globalCompositeOperation = theme.light ? "source-over" : "lighter";
+        for (let i = 0; i < COUNT; i++) {
+          const o = i * 8;
+          const cx = w * (0.5 + 0.42 * Math.sin(t * P[o] + P[o + 1]));
+          const cy = h * (0.5 + 0.42 * Math.sin(t * P[o + 2] + P[o + 3]));
+          const a = P[o + 6] + 0.6 * Math.sin(t * P[o + 4] + P[o + 5]);
+          const cos = Math.cos(a),
+            sin = Math.sin(a);
+          ctx.setTransform(
+            cos * dprScale,
+            sin * dprScale,
+            -sin * dprScale,
+            cos * dprScale,
+            cx * dprScale,
+            cy * dprScale,
+          );
+          ctx.fillStyle = grads[i];
+          ctx.fillRect(-diag, -widths[i] / 2, diag * 2, widths[i]);
+        }
+        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, w, h);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Engine
+  // ---------------------------------------------------------------------------
+  const SCENES = {
+    particles: Particles,
+    ripples: Ripples,
+    space: Space,
+    beams: Beams,
+  };
+
+  let scene = null,
+    sceneName = "",
+    dprScale = 1, // backing-store pixels per CSS pixel for the current scene
+    raf = 0,
+    last = 0,
+    lastDraw = 0,
+    clock = 0; // scene time in seconds (advances only while running)
+
+  function size() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dprScale = scene.scale ?? dpr;
+    const w = window.innerWidth,
+      h = window.innerHeight;
+    canvas.width = Math.max(1, Math.round(w * dprScale));
+    canvas.height = Math.max(1, Math.round(h * dprScale));
+    ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+    scene.resize(w, h, dpr);
+  }
+
+  function render(dt) {
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+    scene.draw(clock, dt);
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    const fps = scene.fps;
+    // Small tolerance so a 30fps cap on a 60Hz display hits every other frame.
+    if (fps && lastDraw && t - lastDraw < 1000 / fps - 2) return;
+    const dt = last ? Math.min((t - last) / 1000, 0.05) : 0;
+    last = t;
+    lastDraw = t;
+    clock += dt;
+    render(dt);
+  }
+
+  function start() {
+    if (raf || reduceMotion || document.hidden) return;
+    last = lastDraw = 0;
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  }
+
+  function use(name) {
+    if (!SCENES[name]) name = "particles";
+    if (name === sceneName) return;
+    sceneName = name;
+    scene = SCENES[name]();
+    clock = reduceMotion ? 10 : 0; // a still frame from mid-animation
+    size();
+    render(0);
+  }
+
+  let resizeTimer = 0;
+  window.addEventListener(
+    "resize",
+    () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        size();
+        render(0);
+      }, 100);
+    },
+    { passive: true },
+  );
+
+  document.addEventListener("visibilitychange", () => {
+    document.hidden ? stop() : start();
+  });
+
+  const retheme = () => {
+    readTheme();
+    if (scene.retheme) scene.retheme(Math.min(window.devicePixelRatio || 1, 2));
+    render(0);
+  };
+  matchMedia("(prefers-color-scheme: light)").addEventListener(
+    "change",
+    retheme,
+  );
+
+  readTheme();
+  use(window.Starp ? Starp.settings.background : "particles");
+  if (window.Starp)
+    Starp.onSettings((s, prev) => {
+      if (s.background !== prev.background) use(s.background);
+      if (s.theme !== prev.theme) retheme();
+    });
+  start();
+})();

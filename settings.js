@@ -54,6 +54,7 @@ window.Starp = (() => {
   const STYLES = ["icon", "label", "preview"];
   const OPTIONS = {
     theme: ["dark", "light", "auto"],
+    background: ["particles", "ripples", "space", "beams"],
     favSize: SIZES,
     favStyle: STYLES,
     tileSize: SIZES,
@@ -62,6 +63,7 @@ window.Starp = (() => {
   };
   const DEFAULTS = {
     theme: "dark",
+    background: "particles",
     favSize: "medium",
     favStyle: "label",
     tileSize: "medium",
