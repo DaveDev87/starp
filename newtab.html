@@ -1216,6 +1216,12 @@
                 flex: 1;
                 position: relative;
             }
+            .seg.wrap {
+                flex-wrap: wrap;
+            }
+            .seg.wrap label {
+                flex: 1 0 30%;
+            }
             .seg input {
                 position: absolute;
                 opacity: 0;
@@ -1565,7 +1571,7 @@
                         </fieldset>
                         <fieldset class="group">
                             <legend>Background</legend>
-                            <div class="seg">
+                            <div class="seg wrap">
                                 <label
                                     ><input
                                         type="radio"
@@ -1588,14 +1594,20 @@
                                     ><input
                                         type="radio"
                                         name="background"
-                                        value="beams"
-                                    /><span>Beams</span></label
+                                        value="orbs"
+                                    /><span>Orbs</span></label
                                 ><label
                                     ><input
                                         type="radio"
                                         name="background"
-                                        value="orbs"
-                                    /><span>Orbs</span></label
+                                        value="circuit"
+                                    /><span>Circuit</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="waves"
+                                    /><span>Waves</span></label
                                 >
                             </div>
                         </fieldset>

@@ -1046,110 +1046,6 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Beams: soft bands of light sweeping slowly and glowing where they cross.
-  // Everything is blurry by design, so it renders at a quarter resolution.
-  // ---------------------------------------------------------------------------
-  function Beams() {
-    const COUNT = 6;
-    const PALETTE = ["122, 162, 255", "160, 120, 255", "90, 200, 255"];
-    // Per beam: drift speeds/phases for center x, y and angle; width; color.
-    const P = new Float32Array(COUNT * 8);
-    for (let i = 0; i < COUNT; i++) {
-      const o = i * 8;
-      P[o] = 0.02 + Math.random() * 0.04; // x speed
-      P[o + 1] = Math.random() * TAU;
-      P[o + 2] = 0.02 + Math.random() * 0.04; // y speed
-      P[o + 3] = Math.random() * TAU;
-      P[o + 4] = 0.03 + Math.random() * 0.05; // angle speed
-      P[o + 5] = Math.random() * TAU;
-      P[o + 6] = (i / COUNT) * Math.PI + Math.random() * 0.3; // base angle
-      P[o + 7] = 0.05 + Math.random() * 0.1; // width, fraction of min side
-    }
-    let w = 0,
-      h = 0,
-      diag = 0,
-      grads = [],
-      widths = [],
-      vignette = null;
-
-    function build() {
-      const palette = PALETTE;
-      const peak = 0.24;
-      const m = Math.min(w, h);
-      grads = [];
-      widths = [];
-      for (let i = 0; i < COUNT; i++) {
-        const bw = m * P[i * 8 + 7];
-        const c = palette[i % palette.length];
-        // Gradient in the beam's local space (across its width); the canvas
-        // transform moves it with the beam, so it's built once, not per frame.
-        const g = ctx.createLinearGradient(0, -bw / 2, 0, bw / 2);
-        g.addColorStop(0, `rgba(${c}, 0)`);
-        g.addColorStop(0.3, `rgba(${c}, ${peak * 0.3})`);
-        g.addColorStop(0.46, `rgba(${c}, ${peak * 0.85})`);
-        g.addColorStop(0.5, `rgba(${c}, ${peak})`);
-        g.addColorStop(0.54, `rgba(${c}, ${peak * 0.85})`);
-        g.addColorStop(0.7, `rgba(${c}, ${peak * 0.3})`);
-        g.addColorStop(1, `rgba(${c}, 0)`);
-        grads.push(g);
-        widths.push(bw);
-      }
-      // Darken toward the edges so beams fade out instead of hard-cutting.
-      vignette = ctx.createRadialGradient(
-        w / 2,
-        h / 2,
-        m * 0.2,
-        w / 2,
-        h / 2,
-        diag / 2,
-      );
-      vignette.addColorStop(0, theme.bgClear);
-      vignette.addColorStop(1, theme.bg);
-    }
-
-    return {
-      scale: 0.25,
-
-      resize(W, H) {
-        w = W;
-        h = H;
-        diag = Math.hypot(w, h);
-        build();
-      },
-
-      draw(t) {
-        ctx.fillStyle = theme.bg;
-        ctx.fillRect(0, 0, w, h);
-
-        // Additive light.
-        ctx.globalCompositeOperation = "lighter";
-        for (let i = 0; i < COUNT; i++) {
-          const o = i * 8;
-          const cx = w * (0.5 + 0.42 * Math.sin(t * P[o] + P[o + 1]));
-          const cy = h * (0.5 + 0.42 * Math.sin(t * P[o + 2] + P[o + 3]));
-          const a = P[o + 6] + 0.6 * Math.sin(t * P[o + 4] + P[o + 5]);
-          const cos = Math.cos(a),
-            sin = Math.sin(a);
-          ctx.setTransform(
-            cos * dprScale,
-            sin * dprScale,
-            -sin * dprScale,
-            cos * dprScale,
-            cx * dprScale,
-            cy * dprScale,
-          );
-          ctx.fillStyle = grads[i];
-          ctx.fillRect(-diag, -widths[i] / 2, diag * 2, widths[i]);
-        }
-        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
-        ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = vignette;
-        ctx.fillRect(0, 0, w, h);
-      },
-    };
-  }
-
-  // ---------------------------------------------------------------------------
   // Orbs: large soft glowing orbs drifting through the dark, textured with
   // dust. The orbs are drawn to their own layer and a static dust pattern is
   // cut into that layer only, so the background between orbs stays clean.
@@ -1384,14 +1280,538 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Circuit: a dark board of copper traces where pulses of electricity
+  // occasionally run along a path and flash the pad at its end. Traces are
+  // routed once per resize on a grid (45° turns, no crossings) and the board
+  // is pre-rendered, so a frame is one blit plus a few strokes per pulse.
+  // ---------------------------------------------------------------------------
+  function Circuit() {
+    const G = 18; // grid pitch, px
+    const DIRS = [1, 0, 1, 1, 0, 1, -1, 1, -1, 0, -1, -1, 0, -1, 1, -1];
+    const SPARK = "130, 220, 255";
+    const SEGS = 5; // tail fade steps
+    const TAIL_STYLE = Array.from(
+      { length: SEGS },
+      (_, j) => `rgba(${SPARK}, ${(((j + 1) / SEGS) * 0.9).toFixed(3)})`,
+    );
+    const HALO_STYLE = `rgba(${SPARK}, 0.1)`;
+    const board = document.createElement("canvas");
+    const bctx = board.getContext("2d", { alpha: false });
+    const glow = document.createElement("canvas");
+    {
+      const S = 64,
+        r = S / 2;
+      glow.width = glow.height = S;
+      const gc = glow.getContext("2d");
+      const g = gc.createRadialGradient(r, r, 0, r, r, r);
+      g.addColorStop(0, "rgba(235, 250, 255, 0.95)");
+      g.addColorStop(0.15, `rgba(${SPARK}, 0.6)`);
+      g.addColorStop(0.45, `rgba(${SPARK}, 0.14)`);
+      g.addColorStop(1, `rgba(${SPARK}, 0)`);
+      gc.fillStyle = g;
+      gc.fillRect(0, 0, S, S);
+    }
+
+    // A trace is { pts: [x0, y0, x1, y1, ...] at its corners, cum: distance
+    // to each corner, len }. Pulses are a fixed pool.
+    let w = 0,
+      h = 0,
+      traces = [],
+      long = [],
+      maxPulses = 0,
+      spawnIn = 0;
+    const pulses = Array.from({ length: 10 }, () => ({
+      on: false,
+      tr: null,
+      s: 0,
+      v: 0,
+      tail: 0,
+      rev: false,
+    }));
+
+    function route() {
+      const cols = Math.ceil(w / G) + 2,
+        rows = Math.ceil(h / G) + 2;
+      const ox = (w - (cols - 1) * G) / 2,
+        oy = (h - (rows - 1) * G) / 2;
+      // Occupancy at twice the grid resolution: cells at even coordinates,
+      // segment midpoints at odd ones. Two crossing diagonals share a
+      // midpoint, so marking midpoints also prevents X-crossings.
+      const GW = cols * 2 - 1,
+        GH = rows * 2 - 1;
+      const occ = new Uint8Array(GW * GH);
+      const used = (x, y) =>
+        x < 0 || y < 0 || x >= GW || y >= GH || occ[y * GW + x] === 1;
+      const mark = (x, y) => {
+        occ[y * GW + x] = 1;
+      };
+      traces = [];
+      const chips = [];
+      const starts = [];
+
+      // Chips: dark packages with pins along their long sides.
+      const nChips = Math.max(1, Math.min(5, Math.round((w * h) / 380000)));
+      for (let c = 0, tries = 0; c < nChips && tries < 60; tries++) {
+        const cw = 4 + ((Math.random() * 6) | 0),
+          ch = 3 + ((Math.random() * 4) | 0);
+        const cx = 3 + ((Math.random() * (cols - cw - 6)) | 0),
+          cy = 3 + ((Math.random() * (rows - ch - 6)) | 0);
+        let free = true;
+        for (let y = (cy - 2) * 2; y <= (cy + ch + 2) * 2 && free; y++)
+          for (let x = (cx - 2) * 2; x <= (cx + cw + 2) * 2; x++)
+            if (used(x, y)) {
+              free = false;
+              break;
+            }
+        if (!free) continue;
+        for (let y = cy * 2; y <= (cy + ch) * 2; y++)
+          for (let x = cx * 2; x <= (cx + cw) * 2; x++) mark(x, y);
+        chips.push(cx, cy, cw, ch);
+        for (let x = cx + 1; x < cx + cw; x++) {
+          starts.push(x, cy - 1, 6, x, cy + ch + 1, 2);
+        }
+        if (ch > 3)
+          for (let y = cy + 1; y < cy + ch; y++)
+            starts.push(cx - 1, y, 4, cx + cw + 1, y, 0);
+        c++;
+      }
+
+      function walk(x, y, d, fromChip) {
+        if (used(x * 2, y * 2)) return;
+        mark(x * 2, y * 2);
+        const pts = [x, y];
+        const target = 3 + Math.random() * 28;
+        let steps = 0,
+          straight = 0;
+        while (steps < target) {
+          let nd = d;
+          if (straight >= 2) {
+            // Leave diagonals soon; turn off straights now and then.
+            if (d & 1) {
+              if (Math.random() < 0.45)
+                nd = (d + (Math.random() < 0.5 ? 1 : 7)) & 7;
+            } else if (Math.random() < 0.14) {
+              nd = (d + (Math.random() < 0.5 ? 1 : 7)) & 7;
+            }
+          }
+          let ok = false;
+          for (let k = 0; k < 3; k++) {
+            const td = k === 0 ? nd : (d + (k === 1 ? 1 : 7)) & 7;
+            if (k > 0 && straight < 1) break;
+            const dx = DIRS[td * 2],
+              dy = DIRS[td * 2 + 1];
+            if (
+              used(x * 2 + dx, y * 2 + dy) ||
+              used((x + dx) * 2, (y + dy) * 2)
+            )
+              continue;
+            if (td !== d) {
+              pts.push(x, y);
+              straight = 0;
+            }
+            d = td;
+            mark(x * 2 + dx, y * 2 + dy);
+            x += dx;
+            y += dy;
+            mark(x * 2, y * 2);
+            ok = true;
+            break;
+          }
+          if (!ok) break;
+          steps++;
+          straight++;
+        }
+        if (steps < 2) return;
+        pts.push(x, y);
+        // Grid -> pixels, dropping repeated corners.
+        const px = [],
+          cum = [0];
+        for (let i = 0; i < pts.length; i += 2) {
+          const X = ox + pts[i] * G,
+            Y = oy + pts[i + 1] * G;
+          const n = px.length;
+          if (n && px[n - 2] === X && px[n - 1] === Y) continue;
+          if (n)
+            cum.push(
+              cum[cum.length - 1] + Math.hypot(X - px[n - 2], Y - px[n - 1]),
+            );
+          px.push(X, Y);
+        }
+        traces.push({ pts: px, cum, len: cum[cum.length - 1], fromChip });
+      }
+
+      for (let i = 0; i < starts.length; i += 3)
+        if (Math.random() < 0.75)
+          walk(starts[i], starts[i + 1], starts[i + 2], true);
+      const attempts = (cols * rows) / 5;
+      for (let i = 0; i < attempts; i++)
+        walk(
+          (Math.random() * cols) | 0,
+          (Math.random() * rows) | 0,
+          ((Math.random() * 4) | 0) * 2,
+          false,
+        );
+      long = traces.filter((t) => t.len > G * 7);
+      return { chips, ox, oy };
+    }
+
+    function paint({ chips, ox, oy }) {
+      const b = bctx;
+      b.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+      b.fillStyle = theme.bg;
+      b.fillRect(0, 0, w, h);
+      // Faint green-teal tint of solder mask.
+      b.fillStyle = "rgba(14, 40, 38, 0.35)";
+      b.fillRect(0, 0, w, h);
+      b.lineJoin = b.lineCap = "round";
+
+      b.beginPath();
+      for (const t of traces) {
+        const p = t.pts;
+        b.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) b.lineTo(p[i], p[i + 1]);
+      }
+      b.strokeStyle = "rgba(60, 130, 130, 0.16)";
+      b.lineWidth = 4;
+      b.stroke();
+      b.strokeStyle = "rgba(100, 170, 175, 0.26)";
+      b.lineWidth = 1.4;
+      b.stroke();
+
+      // Pads with drill holes at trace ends (chip ends get pins instead).
+      b.beginPath();
+      const holes = [];
+      for (const t of traces) {
+        const p = t.pts,
+          n = p.length;
+        if (!t.fromChip) {
+          b.moveTo(p[0] + 3.2, p[1]);
+          b.arc(p[0], p[1], 3.2, 0, TAU);
+          holes.push(p[0], p[1]);
+        }
+        b.moveTo(p[n - 2] + 3.2, p[n - 1]);
+        b.arc(p[n - 2], p[n - 1], 3.2, 0, TAU);
+        holes.push(p[n - 2], p[n - 1]);
+      }
+      b.fillStyle = "rgba(110, 175, 180, 0.32)";
+      b.fill();
+      b.beginPath();
+      for (let i = 0; i < holes.length; i += 2) {
+        b.moveTo(holes[i] + 1.3, holes[i + 1]);
+        b.arc(holes[i], holes[i + 1], 1.3, 0, TAU);
+      }
+      b.fillStyle = theme.bg;
+      b.fill();
+
+      for (let i = 0; i < chips.length; i += 4) {
+        const x = ox + chips[i] * G - G * 0.35,
+          y = oy + chips[i + 1] * G - G * 0.35,
+          cw = chips[i + 2] * G + G * 0.7,
+          ch = chips[i + 3] * G + G * 0.7;
+        // Pins: short stubs from the body to the first grid cell outside.
+        b.fillStyle = "rgba(120, 180, 185, 0.35)";
+        for (let gx = chips[i] + 1; gx < chips[i] + chips[i + 2]; gx++) {
+          const px = ox + gx * G;
+          b.fillRect(px - 2, y - G * 0.65, 4, G * 0.65);
+          b.fillRect(px - 2, y + ch, 4, G * 0.65);
+        }
+        if (chips[i + 3] > 3)
+          for (
+            let gy = chips[i + 1] + 1;
+            gy < chips[i + 1] + chips[i + 3];
+            gy++
+          ) {
+            const py = oy + gy * G;
+            b.fillRect(x - G * 0.65, py - 2, G * 0.65, 4);
+            b.fillRect(x + cw, py - 2, G * 0.65, 4);
+          }
+        b.fillStyle = "#0b0e14";
+        b.beginPath();
+        b.roundRect(x, y, cw, ch, 3);
+        b.fill();
+        b.strokeStyle = "rgba(120, 150, 170, 0.22)";
+        b.lineWidth = 1;
+        b.stroke();
+        // Pin-1 dimple.
+        b.fillStyle = "rgba(120, 150, 170, 0.18)";
+        b.beginPath();
+        b.arc(x + 7, y + 7, 2.2, 0, TAU);
+        b.fill();
+      }
+
+      const v = b.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(w, h) * 0.3,
+        w / 2,
+        h / 2,
+        Math.hypot(w, h) / 2,
+      );
+      v.addColorStop(0, theme.bgClear);
+      v.addColorStop(1, theme.bg);
+      b.fillStyle = v;
+      b.fillRect(0, 0, w, h);
+    }
+
+    function spawn(p, progress) {
+      if (!long.length) return;
+      p.on = true;
+      p.tr = long[(Math.random() * long.length) | 0];
+      p.v = 160 + Math.random() * 220;
+      p.tail = 50 + Math.random() * 70;
+      p.rev = Math.random() < 0.5;
+      p.s = progress ? Math.random() * p.tr.len : 0;
+    }
+
+    // Trace point at distance d (in the trace's own direction).
+    let qx = 0,
+      qy = 0,
+      qi = 0;
+    function at(tr, d) {
+      const c = tr.cum,
+        p = tr.pts;
+      let i = 1;
+      while (i < c.length - 1 && c[i] < d) i++;
+      const f = (d - c[i - 1]) / (c[i] - c[i - 1] || 1);
+      qx = p[i * 2 - 2] + (p[i * 2] - p[i * 2 - 2]) * f;
+      qy = p[i * 2 - 1] + (p[i * 2 + 1] - p[i * 2 - 1]) * f;
+      qi = i;
+    }
+    // Adds the stretch of trace between distances a < b to the current path.
+    function span(tr, a, b) {
+      at(tr, a);
+      ctx.moveTo(qx, qy);
+      const first = qi;
+      at(tr, b);
+      for (let i = first; i < qi; i++)
+        ctx.lineTo(tr.pts[i * 2], tr.pts[i * 2 + 1]);
+      ctx.lineTo(qx, qy);
+    }
+    // Same, with a and b measured along the pulse's direction of travel.
+    function pspan(p, a, b) {
+      if (p.rev) span(p.tr, p.tr.len - b, p.tr.len - a);
+      else span(p.tr, a, b);
+    }
+
+    return {
+      resize(W, H) {
+        w = W;
+        h = H;
+        board.width = canvas.width;
+        board.height = canvas.height;
+        paint(route());
+        maxPulses = Math.max(
+          3,
+          Math.min(pulses.length, Math.round((w * h) / 260000)),
+        );
+        // Start mid-flight, so the first frame (and a reduced-motion still)
+        // already shows some current.
+        for (let i = 0; i < pulses.length; i++) {
+          pulses[i].on = false;
+          if (i < 3) spawn(pulses[i], true);
+        }
+        spawnIn = 0.5;
+      },
+
+      draw(t, dt) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(board, 0, 0);
+        ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+
+        spawnIn -= dt;
+        if (spawnIn <= 0) {
+          let active = 0;
+          for (const p of pulses) active += p.on ? 1 : 0;
+          if (active < maxPulses) {
+            const free = pulses.find((p) => !p.on);
+            spawn(free, false);
+            // Occasionally a second pulse right behind the first.
+            if (Math.random() < 0.25 && active + 1 < maxPulses) {
+              const next = pulses.find((p) => !p.on);
+              if (next) {
+                Object.assign(next, free);
+                next.s = -free.tail * (0.6 + Math.random());
+              }
+            }
+          }
+          spawnIn = 0.25 + Math.random() * 1.1;
+        }
+
+        ctx.globalCompositeOperation = "lighter";
+        ctx.lineJoin = ctx.lineCap = "round";
+        for (const p of pulses) {
+          if (!p.on) continue;
+          p.s += p.v * dt;
+          const len = p.tr.len;
+          if (p.s - p.tail >= len) {
+            p.on = false;
+            continue;
+          }
+          const head = Math.min(p.s, len),
+            tail0 = Math.max(0, p.s - p.tail);
+          if (head <= 0) continue;
+          // Soft halo around the whole tail, then a tail brightening toward
+          // the head.
+          ctx.beginPath();
+          pspan(p, tail0, head);
+          ctx.strokeStyle = HALO_STYLE;
+          ctx.lineWidth = 7;
+          ctx.stroke();
+          ctx.lineWidth = 1.8;
+          const step = p.tail / SEGS;
+          for (let j = 0; j < SEGS; j++) {
+            const a = Math.max(tail0, p.s - p.tail + step * j),
+              b = Math.min(head, p.s - p.tail + step * (j + 1));
+            if (b <= a) continue;
+            ctx.beginPath();
+            pspan(p, a, b);
+            ctx.strokeStyle = TAIL_STYLE[j];
+            ctx.stroke();
+          }
+          // Spark at the head; once it arrives, the end pad flashes and fades
+          // as the tail drains into it.
+          const k = p.s <= len ? 1 : 1 - (p.s - len) / p.tail;
+          const r = p.s <= len ? 9 : 9 + 10 * (1 - k);
+          at(p.tr, p.rev ? len - head : head);
+          ctx.globalAlpha = k;
+          ctx.drawImage(glow, qx - r, qy - r, r * 2, r * 2);
+          ctx.globalAlpha = 1;
+        }
+        ctx.globalCompositeOperation = "source-over";
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Waves: an ocean surface made of dust, seen in perspective. A jittered
+  // field of motes is lifted by a few directional swells; crests catch the
+  // light and the field fades into a faint horizon glow.
+  // ---------------------------------------------------------------------------
+  function Waves() {
+    const ROWS = 70;
+    const Z_NEAR = 1,
+      Z_FAR = 14;
+    const HORIZON = 0.4; // screen fraction
+    const BUCKETS = 7;
+    const DUST = "150, 200, 255";
+    // Swells: amplitude, wavenumber, direction (rad), angular speed.
+    const SWELLS = [
+      [0.16, 1.5, 0.25, 0.75],
+      [0.07, 2.7, -0.5, 1.15],
+      [0.035, 4.6, 1.1, 1.7],
+    ];
+    const AMP = SWELLS.reduce((s, w) => s + w[0], 0);
+    const SW = new Float32Array(SWELLS.length * 4);
+    SWELLS.forEach((s, i) => {
+      SW[i * 4] = s[0];
+      SW[i * 4 + 1] = s[1] * Math.cos(s[2]);
+      SW[i * 4 + 2] = s[1] * Math.sin(s[2]);
+      SW[i * 4 + 3] = s[3];
+    });
+    const styles = Array.from(
+      { length: BUCKETS },
+      (_, b) => `rgba(${DUST}, ${((b + 1) / BUCKETS).toFixed(3)})`,
+    );
+    const buckets = makeBuckets(BUCKETS);
+
+    let w = 0,
+      h = 0,
+      cols = 0,
+      n = 0,
+      f = 0, // focal length * camera height, px
+      hy = 0, // horizon y
+      mu, // screen x offset, fraction of half width
+      mz, // depth
+      mfade, // depth fade (0..1)
+      mphase, // twinkle phase
+      glowGrad = null;
+
+    return {
+      fps: 30,
+
+      resize(W, H) {
+        w = W;
+        h = H;
+        hy = h * HORIZON;
+        // The nearest row (z = 1, flat water) sits just below the screen.
+        f = (h * 1.04 - hy) * Z_NEAR;
+        cols = Math.max(70, Math.min(170, Math.round(w / 11)));
+        n = cols * ROWS;
+        mu = new Float32Array(n);
+        mz = new Float32Array(n);
+        mfade = new Float32Array(n);
+        mphase = new Float32Array(n);
+        const ratio = Z_FAR / Z_NEAR;
+        for (let r = 0, i = 0; r < ROWS; r++) {
+          for (let c = 0; c < cols; c++, i++) {
+            // Jitter by up to a cell, so the grid reads as loose dust.
+            const rr = Math.min(ROWS - 1, Math.max(0, r + Math.random() - 0.5));
+            const z = Z_NEAR * ratio ** (rr / (ROWS - 1));
+            mz[i] = z;
+            mu[i] = ((c + Math.random()) / cols) * 2.3 - 1.15;
+            const d = rr / (ROWS - 1);
+            mfade[i] = (1 - d) ** 0.9;
+            mphase[i] = Math.random() * TAU;
+          }
+        }
+        glowGrad = ctx.createLinearGradient(0, hy - h * 0.18, 0, hy + h * 0.12);
+        glowGrad.addColorStop(0, `rgba(${DUST}, 0)`);
+        glowGrad.addColorStop(0.6, `rgba(${DUST}, 0.06)`);
+        glowGrad.addColorStop(1, `rgba(${DUST}, 0)`);
+      },
+
+      draw(t) {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = glowGrad;
+        ctx.fillRect(0, hy - h * 0.18, w, h * 0.3);
+
+        clearBuckets(buckets);
+        const half = w / 2;
+        const ns = SWELLS.length;
+        for (let i = 0; i < n; i++) {
+          const z = mz[i];
+          const X = (mu[i] * half * z) / f; // world x, camera heights
+          let y = 0;
+          for (let k = 0; k < ns; k++) {
+            const o = k * 4;
+            y +=
+              SW[o] * Math.sin(SW[o + 1] * X + SW[o + 2] * z - SW[o + 3] * t);
+          }
+          const sy = hy + (f * (1 - y)) / z;
+          if (sy > h + 3 || sy < hy - 4) continue;
+          const crest = (y / AMP + 1) * 0.5; // 0 trough .. 1 crest
+          const tw = 0.85 + 0.15 * Math.sin(t * 1.3 + mphase[i]);
+          const a = mfade[i] * (0.12 + 1.25 * crest ** 2.5) * tw;
+          if (a < 0.5 / BUCKETS) continue;
+          const b = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+          buckets[b].push(half + mu[i] * half, sy, 0.5 + 1.9 / z ** 0.8);
+        }
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.fillStyle = styles[b];
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k += 3) {
+            const s = list[k + 2];
+            ctx.rect(list[k] - s / 2, list[k + 1] - s / 2, s, s);
+          }
+          ctx.fill();
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   const SCENES = {
     particles: Particles,
     ripples: Ripples,
     space: Space,
-    beams: Beams,
     orbs: Orbs,
+    circuit: Circuit,
+    waves: Waves,
   };
 
   let scene = null,
