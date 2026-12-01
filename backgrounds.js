@@ -166,26 +166,142 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Ripples: rain drops landing on a still pond, seen at a slight angle.
+  // Ripples ("Rain"): rain drops on a calm pond, seen straight from above.
+  // The water itself is a static texture baked once per resize; each frame
+  // is one blit plus a few batched ring strokes.
   // ---------------------------------------------------------------------------
   function Ripples() {
-    const POOL = 48; // max live drops
-    const LIFE = 3.2; // seconds a drop's rings stay visible
-    const SPEED = 46; // ring growth, px per second
+    const POOL = 40; // max live drops
+    const LIFE = 4.6; // seconds a drop's rings stay visible
+    const SPEED = 30; // ring growth, px per second
     const RINGS = 3; // concentric rings per drop
-    const GAP = 0.32; // seconds between rings of one drop
-    const SQUASH = 0.6; // vertical scale: perspective of a pond
+    const GAP = 0.5; // seconds between rings of one drop
+    const OFF = 0.7; // light/shadow offset that gives rings their relief
     const BUCKETS = 6;
+    // Pond palette, deep to shallow: dark, muted green-teal water.
+    const DEEP = [5, 11, 14];
+    const MID = [11, 25, 28];
+    const SILT = [22, 40, 40];
+    const SKY = [38, 54, 66]; // faint reflection of an overcast sky
     const buckets = makeBuckets(BUCKETS);
     const rx = new Float32Array(POOL);
     const ry = new Float32Array(POOL);
-    const age = new Float32Array(POOL).fill(LIFE); // >= LIFE means free
+    // Free slots hold Infinity: LIFE itself rounds down in a Float32Array.
+    const age = new Float32Array(POOL).fill(Infinity);
     const amp = new Float32Array(POOL);
-    const splash = []; // reused: tiny impact dots (rarely more than a couple)
+    const bed = document.createElement("canvas");
+    const seed = (Math.random() * 0x7fffffff) | 0;
     let w = 0,
       h = 0,
-      rate = 2,
+      rate = 1,
       spawnAcc = 0;
+
+    // Value noise on a hashed lattice: deterministic per page load, so the
+    // texture keeps its shape when the window is resized.
+    function hash(x, y) {
+      let n = (x * 374761393 + y * 668265263 + seed) | 0;
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+    }
+    function noise(x, y) {
+      const xi = Math.floor(x),
+        yi = Math.floor(y);
+      let fx = x - xi,
+        fy = y - yi;
+      fx = fx * fx * (3 - 2 * fx);
+      fy = fy * fy * (3 - 2 * fy);
+      const a = hash(xi, yi),
+        b = hash(xi + 1, yi),
+        c = hash(xi, yi + 1),
+        d = hash(xi + 1, yi + 1);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+    function fbm(x, y) {
+      let s = 0,
+        k = 0.5;
+      for (let o = 0; o < 4; o++) {
+        s += k * noise(x, y);
+        x = x * 2.03 + 17.1;
+        y = y * 2.03 + 9.7;
+        k *= 0.5;
+      }
+      return s / 0.9375;
+    }
+    const smooth = (a, b, v) => {
+      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+
+    function buildBed() {
+      // Soft features only, so the noise is evaluated on a coarse grid (in
+      // CSS pixels) and upscaled with smoothing.
+      const S = 8;
+      const lw = Math.ceil(w / S) + 1,
+        lh = Math.ceil(h / S) + 1;
+      const low = document.createElement("canvas");
+      low.width = lw;
+      low.height = lh;
+      const lc = low.getContext("2d");
+      const img = lc.createImageData(lw, lh);
+      const d = img.data;
+      for (let y = 0, p = 0; y < lh; y++) {
+        for (let x = 0; x < lw; x++, p += 4) {
+          const u = (x * S) / 300,
+            v = (y * S) / 300;
+          // Domain warp: murky, organic patches instead of round blobs.
+          const q = fbm(u, v);
+          const depth = fbm(u + q * 1.6, v - q * 1.2 + 3.1);
+          const sky = smooth(0.58, 0.82, fbm(u * 0.45 + 7.3, v * 0.45 - 2.4));
+          const t1 = smooth(0.28, 0.6, depth);
+          const t2 = smooth(0.6, 0.8, depth) * 0.6;
+          for (let c = 0; c < 3; c++) {
+            let col = DEEP[c] + (MID[c] - DEEP[c]) * t1;
+            col += (SILT[c] - col) * t2;
+            col += (SKY[c] - col) * sky * 0.35;
+            d[p + c] = col;
+          }
+          d[p + 3] = 255;
+        }
+      }
+      lc.putImageData(img, 0, 0);
+
+      bed.width = canvas.width;
+      bed.height = canvas.height;
+      const bc = bed.getContext("2d");
+      bc.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+      bc.imageSmoothingQuality = "high";
+      bc.drawImage(low, 0, 0, lw * S, lh * S);
+
+      // Fine speckle: suspended silt and surface grain.
+      const T = 160;
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = T;
+      const tc = tile.getContext("2d");
+      const g = tc.createImageData(T, T);
+      for (let i = 0; i < g.data.length; i += 4) {
+        const r = Math.random();
+        const light = r > 0.5;
+        g.data[i] = g.data[i + 1] = g.data[i + 2] = light ? 200 : 0;
+        g.data[i + 3] = (light ? r - 0.5 : 0.5 - r) * 22;
+      }
+      tc.putImageData(g, 0, 0);
+      bc.fillStyle = bc.createPattern(tile, "repeat");
+      bc.fillRect(0, 0, w, h);
+
+      // Darker toward the banks.
+      const vg = bc.createRadialGradient(
+        w / 2,
+        h / 2,
+        Math.min(w, h) * 0.25,
+        w / 2,
+        h / 2,
+        Math.hypot(w, h) / 2,
+      );
+      vg.addColorStop(0, "rgba(0, 0, 0, 0)");
+      vg.addColorStop(1, "rgba(0, 0, 0, 0.55)");
+      bc.fillStyle = vg;
+      bc.fillRect(0, 0, w, h);
+    }
 
     function spawn() {
       for (let i = 0; i < POOL; i++) {
@@ -193,19 +309,40 @@
         rx[i] = Math.random() * w;
         ry[i] = Math.random() * h;
         age[i] = 0;
-        amp[i] = 0.55 + Math.random() * 0.45; // drop size variety
+        amp[i] = 0.5 + Math.random() * 0.5; // drop size variety
         return;
       }
     }
 
+    function strokeRings(rgb, peak, dx) {
+      for (let b = 0; b < BUCKETS; b++) {
+        const list = buckets[b];
+        if (!list.length) continue;
+        ctx.strokeStyle = `rgba(${rgb}, ${((b + 0.5) / BUCKETS) * peak})`;
+        ctx.beginPath();
+        for (let k = 0; k < list.length; k += 3) {
+          const x = list[k] + dx,
+            y = list[k + 1] + dx,
+            r = list[k + 2];
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, TAU);
+        }
+        ctx.stroke();
+      }
+    }
+
     return {
+      // Slow, soft motion: 30fps is indistinguishable here.
+      fps: 30,
+
       resize(W, H) {
         w = W;
         h = H;
-        // ~2 drops/s on a laptop screen, more on large displays.
-        rate = Math.max(1.2, Math.min(5, (w * h) / 500000));
+        buildBed();
+        // A light, steady drizzle: ~1 drop/s on a laptop screen.
+        rate = Math.max(0.7, Math.min(2.5, (w * h) / 900000));
         if (!age.some((a) => a < LIFE))
-          for (let i = 0; i < Math.round(rate * 2); i++) {
+          for (let i = 0; i < Math.round(rate * 3); i++) {
             spawn();
             age[i] = Math.random() * LIFE; // pre-warm: start mid-shower
           }
@@ -218,48 +355,30 @@
           spawn();
         }
 
-        ctx.fillStyle = theme.bg;
-        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(bed, 0, 0, w, h);
 
         clearBuckets(buckets);
-        splash.length = 0;
         for (let i = 0; i < POOL; i++) {
           const a = (age[i] += dt);
           if (a >= LIFE) continue;
-          if (a < 0.18) splash.push(i, 1 - a / 0.18);
+          const fade = 1 - a / LIFE;
           for (let k = 0; k < RINGS; k++) {
             const ak = a - k * GAP;
             if (ak <= 0) break;
-            const r = ak * SPEED * (1 - k * 0.12);
-            const fade = 1 - a / LIFE;
-            const alpha = fade * fade * amp[i] * (1 - k * 0.28);
-            const b = Math.min(BUCKETS - 1, (alpha * BUCKETS) | 0);
-            if (b >= 0) buckets[b].push(rx[i], ry[i], r);
+            const r = 1.5 + ak * SPEED;
+            // Energy spreads over a growing circle and dies out with time;
+            // trailing rings are weaker.
+            const e = fade * fade * amp[i] * (1 - k * 0.3) * (40 / (40 + r));
+            const b = Math.min(BUCKETS - 1, (e * 1.8 * BUCKETS) | 0);
+            if (b < 0) continue;
+            buckets[b].push(rx[i], ry[i], r);
           }
         }
 
-        ctx.lineWidth = 1.4;
-        const base = Math.min(1, theme.linkAlpha * 4);
-        for (let b = 0; b < BUCKETS; b++) {
-          const list = buckets[b];
-          if (!list.length) continue;
-          ctx.strokeStyle = `rgba(${theme.linkRgb}, ${((b + 0.5) / BUCKETS) * base})`;
-          ctx.beginPath();
-          for (let k = 0; k < list.length; k += 3) {
-            const x = list[k],
-              y = list[k + 1],
-              r = list[k + 2];
-            ctx.moveTo(x + r, y);
-            ctx.ellipse(x, y, r, r * SQUASH, 0, 0, TAU);
-          }
-          ctx.stroke();
-        }
-
-        for (let k = 0; k < splash.length; k += 2) {
-          const i = splash[k];
-          ctx.fillStyle = `rgba(${theme.linkRgb}, ${splash[k + 1] * base})`;
-          ctx.fillRect(rx[i] - 1, ry[i] - 1, 2, 2);
-        }
+        // Lit from the top left: a pale crest edge above a dark trough edge.
+        ctx.lineWidth = 1.3;
+        strokeRings("0, 0, 0", 0.7, OFF);
+        strokeRings(theme.starRgb, 0.42, -OFF);
       },
     };
   }
