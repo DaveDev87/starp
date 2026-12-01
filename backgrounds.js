@@ -166,23 +166,26 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Ripples ("Rain"): rain drops on a calm lily pond, seen straight from above.
-  // The water itself is a static texture baked once per resize; each frame
-  // is one blit plus a few batched ring strokes.
+  // Ripples ("Rain"): light rain on a still swamp, seen straight from above.
+  // The water, duckweed and reeds are a static texture baked once per resize;
+  // each frame is one blit, a few batched ring strokes, the lily sprites and
+  // a handful of fireflies.
   // ---------------------------------------------------------------------------
   function Ripples() {
-    const POOL = 40; // max live drops
-    const LIFE = 4.6; // seconds a drop's rings stay visible
-    const SPEED = 30; // ring growth, px per second
-    const RINGS = 3; // concentric rings per drop
-    const GAP = 0.5; // seconds between rings of one drop
+    const POOL = 32; // max live drops
+    const LIFE = 5; // seconds a drop's rings stay visible
+    const SPEED = 24; // ring growth, px per second
+    const RINGS = 2; // concentric rings per drop
+    const GAP = 0.6; // seconds between rings of one drop
     const OFF = 0.7; // light/shadow offset that gives rings their relief
     const BUCKETS = 6;
-    // Pond palette, deep to shallow: dark, muted green-teal water.
-    const DEEP = [5, 11, 14];
-    const MID = [11, 25, 28];
-    const SILT = [22, 40, 40];
-    const SKY = [38, 54, 66]; // faint reflection of an overcast sky
+    // Swamp palette, deep to shallow: dark, murky olive-teal water.
+    const DEEP = [5, 10, 11];
+    const MID = [12, 23, 22];
+    const SILT = [26, 36, 28];
+    const ALGAE = [20, 34, 18]; // green scum gathering near the banks
+    const SKY = [36, 50, 58]; // faint reflection of an overcast sky
+    const FLIES = 7;
     const buckets = makeBuckets(BUCKETS);
     const rx = new Float32Array(POOL);
     const ry = new Float32Array(POOL);
@@ -195,7 +198,9 @@
       h = 0,
       rate = 1,
       spawnAcc = 0,
-      lilies = null;
+      lilies = null,
+      swamp = null,
+      glow = null;
 
     // Value noise on a hashed lattice: deterministic per page load, so the
     // texture keeps its shape when the window is resized.
@@ -232,6 +237,24 @@
       const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
       return t * t * (3 - 2 * t);
     };
+    // Seeded PRNG (mulberry32): baked details redraw identically on resize.
+    function prng(a) {
+      return () => {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    // A point near the banks, away from the centered UI.
+    function edgePoint() {
+      let x, y;
+      do {
+        x = Math.random();
+        y = Math.random();
+      } while (Math.abs(x - 0.5) < 0.3 && Math.abs(y - 0.5) < 0.3);
+      return [x, y];
+    }
 
     function buildBed() {
       // Soft features only, so the noise is evaluated on a coarse grid (in
@@ -255,10 +278,16 @@
           const sky = smooth(0.58, 0.82, fbm(u * 0.45 + 7.3, v * 0.45 - 2.4));
           const t1 = smooth(0.28, 0.6, depth);
           const t2 = smooth(0.6, 0.8, depth) * 0.6;
+          // Algae: patchy, and only within a band along the banks.
+          const bank = Math.min(x * S, w - x * S, y * S, h - y * S);
+          const algae =
+            (1 - smooth(40, 260, bank)) *
+            smooth(0.42, 0.68, fbm(u * 1.7 + 11.2, v * 1.7 - 4.6));
           for (let c = 0; c < 3; c++) {
             let col = DEEP[c] + (MID[c] - DEEP[c]) * t1;
             col += (SILT[c] - col) * t2;
-            col += (SKY[c] - col) * sky * 0.35;
+            col += (ALGAE[c] - col) * algae * 0.8;
+            col += (SKY[c] - col) * sky * 0.3;
             d[p + c] = col;
           }
           d[p + 3] = 255;
@@ -289,6 +318,9 @@
       bc.fillStyle = bc.createPattern(tile, "repeat");
       bc.fillRect(0, 0, w, h);
 
+      paintDuckweed(bc);
+      paintReeds(bc);
+
       // Darker toward the banks.
       const vg = bc.createRadialGradient(
         w / 2,
@@ -302,6 +334,174 @@
       vg.addColorStop(1, "rgba(0, 0, 0, 0.55)");
       bc.fillStyle = vg;
       bc.fillRect(0, 0, w, h);
+    }
+
+    // Static swamp details, placed once per page load: duckweed rafts around
+    // the lily clusters and along the banks, reed clumps growing in from two
+    // corners, and fireflies hovering near the edges.
+    function makeSwamp() {
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const seedOf = () => (Math.random() * 0x7fffffff) | 0;
+      const weed = [];
+      for (const l of lilies)
+        if (!l.flower && !l.leaf && l.dx === 0 && l.dy === 0)
+          weed.push({ fx: l.fx, fy: l.fy, r: rand(70, 120), seed: seedOf() });
+      for (let i = 0; i < 2; i++) {
+        const [fx, fy] = edgePoint();
+        weed.push({ fx, fy, r: rand(50, 90), seed: seedOf() });
+      }
+      // Two different corners: bit 0 is the side, bit 1 top or bottom.
+      const c0 = (Math.random() * 4) | 0;
+      const c1 = (c0 + 1 + ((Math.random() * 3) | 0)) % 4;
+      const reeds = [c0, c1]
+        .map((c) => [c & 1, c >> 1])
+        .map(([fx, fy]) => ({
+          fx,
+          fy,
+          // Rooted just off screen, so only the blade tips reach in.
+          dx: (fx ? 1 : -1) * rand(0, 12),
+          dy: (fy ? 1 : -1) * rand(0, 12),
+          reach: rand(170, 250),
+          seed: seedOf(),
+        }));
+      const flies = [];
+      for (let i = 0; i < FLIES; i++) {
+        const [fx, fy] = edgePoint();
+        flies.push({
+          fx,
+          fy,
+          ax: rand(20, 50),
+          ay: rand(15, 40),
+          sx: rand(0.02, 0.05),
+          sy: rand(0.02, 0.05),
+          ph: rand(0, TAU),
+          blink: rand(0.18, 0.32), // rad/s: a slow glow every ~25s
+        });
+      }
+      return { weed, reeds, flies };
+    }
+
+    // Tiny floating leaves gathered in loose rafts.
+    function paintDuckweed(bc) {
+      const COLORS = ["74, 104, 50", "90, 120, 56", "60, 88, 44"];
+      for (const p of swamp.weed) {
+        const rnd = prng(p.seed);
+        const g = () => rnd() + rnd() + rnd() - 1.5; // roughly gaussian
+        const ang = rnd() * TAU,
+          ca = Math.cos(ang),
+          sa = Math.sin(ang);
+        const cx = p.fx * w,
+          cy = p.fy * h;
+        const paths = COLORS.map(() => new Path2D());
+        let sx = 0,
+          sy = 0;
+        const n = Math.round(p.r * 3.5);
+        for (let i = 0; i < n; i++) {
+          if (i % 14 === 0) {
+            // New raft: elongated along the patch's axis.
+            const a = g() * p.r,
+              b = g() * p.r * 0.5;
+            sx = cx + a * ca - b * sa;
+            sy = cy + a * sa + b * ca;
+          }
+          const x = sx + g() * 9,
+            y = sy + g() * 9,
+            r = 0.8 + rnd() * 1.3;
+          const path = paths[(rnd() * COLORS.length) | 0];
+          path.moveTo(x + r, y);
+          path.arc(x, y, r, 0, TAU);
+        }
+        for (let c = 0; c < COLORS.length; c++) {
+          bc.fillStyle = `rgba(${COLORS[c]}, 0.6)`;
+          // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
+          bc.fill(paths[c]);
+        }
+      }
+    }
+
+    // Tapered blades fanning in from a root near a corner.
+    function paintReeds(bc) {
+      const COLORS = ["30, 42, 24", "42, 56, 30", "56, 70, 36"];
+      bc.save();
+      bc.shadowColor = "rgba(0, 0, 0, 0.6)";
+      bc.shadowBlur = 6 * dprScale;
+      bc.shadowOffsetX = 2 * dprScale;
+      bc.shadowOffsetY = 3 * dprScale;
+      for (const c of swamp.reeds) {
+        const rnd = prng(c.seed);
+        const bx = c.fx * w + c.dx,
+          by = c.fy * h + c.dy;
+        const dir = Math.atan2(h / 2 - by, w / 2 - bx);
+        const paths = COLORS.map(() => new Path2D());
+        for (let i = 0; i < 46; i++) {
+          const spread = (rnd() - 0.5) * 2.4;
+          const ang = dir + spread;
+          const len =
+            c.reach * (0.35 + rnd() * 0.65) * (1 - Math.abs(spread) * 0.3);
+          const wid = 1.8 + rnd() * 2.4;
+          const bend = (rnd() - 0.5) * 0.6;
+          const x0 = bx + (rnd() - 0.5) * 24,
+            y0 = by + (rnd() - 0.5) * 24;
+          const tx = x0 + Math.cos(ang) * len,
+            ty = y0 + Math.sin(ang) * len;
+          const qx = x0 + Math.cos(ang + bend) * len * 0.55,
+            qy = y0 + Math.sin(ang + bend) * len * 0.55;
+          const nx = -Math.sin(ang) * wid,
+            ny = Math.cos(ang) * wid;
+          // Later blades are lighter: they lie on top, nearer the light.
+          const path = paths[Math.min(2, ((i / 46) * 3) | 0)];
+          path.moveTo(x0 + nx, y0 + ny);
+          path.quadraticCurveTo(qx + nx * 0.5, qy + ny * 0.5, tx, ty);
+          path.quadraticCurveTo(qx - nx * 0.5, qy - ny * 0.5, x0 - nx, y0 - ny);
+          path.closePath();
+        }
+        for (let k = 0; k < COLORS.length; k++) {
+          bc.fillStyle = `rgb(${COLORS[k]})`;
+          // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
+          bc.fill(paths[k]);
+        }
+      }
+      bc.restore();
+    }
+
+    function onReeds(x, y) {
+      for (const c of swamp.reeds) {
+        const dx = c.fx * w + c.dx - x,
+          dy = c.fy * h + c.dy - y;
+        if (dx * dx + dy * dy < c.reach * c.reach * 0.5) return true;
+      }
+      return false;
+    }
+
+    function buildGlow(dpr) {
+      const R = 14;
+      const s = document.createElement("canvas");
+      s.width = s.height = Math.ceil(R * 2 * dpr);
+      const c = s.getContext("2d");
+      const m = s.width / 2;
+      const g = c.createRadialGradient(m, m, 0, m, m, m);
+      g.addColorStop(0, "rgba(236, 248, 170, 1)");
+      g.addColorStop(0.12, "rgba(210, 236, 120, 0.8)");
+      g.addColorStop(0.4, "rgba(170, 210, 90, 0.18)");
+      g.addColorStop(1, "rgba(150, 200, 80, 0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, s.width, s.height);
+      glow = { canvas: s, span: R * 2 };
+    }
+
+    // Each firefly wanders a slow loop and glows now and then.
+    function drawFlies(t) {
+      const { canvas: s, span } = glow;
+      for (const f of swamp.flies) {
+        const on = Math.sin(t * f.blink + f.ph);
+        if (on <= 0.6) continue;
+        const k = (on - 0.6) / 0.4;
+        ctx.globalAlpha = k * k * 0.7;
+        const x = f.fx * w + Math.sin(t * f.sx + f.ph) * f.ax,
+          y = f.fy * h + Math.cos(t * f.sy + f.ph * 1.3) * f.ay;
+        ctx.drawImage(s, x - span / 2, y - span / 2, span, span);
+      }
+      ctx.globalAlpha = 1;
     }
 
     // Water lilies: a few clusters of pads (and the odd flower) near the
@@ -351,6 +551,20 @@
             rot: rand(0, TAU),
           });
         }
+      }
+      // A few fallen leaves drifting on their own.
+      for (let i = 0; i < 3; i++) {
+        const [fx, fy] = edgePoint();
+        list.push({
+          fx,
+          fy,
+          dx: 0,
+          dy: 0,
+          r: rand(14, 20),
+          flower: false,
+          leaf: true,
+          rot: rand(0, TAU),
+        });
       }
       for (const l of list) l.phase = rand(0, TAU);
       return list;
@@ -434,6 +648,34 @@
       });
     }
 
+    const LEAF_BROWNS = [
+      "rgb(74, 54, 32)",
+      "rgb(86, 62, 34)",
+      "rgb(64, 50, 30)",
+    ];
+
+    // A pointed leaf with its stem and midrib.
+    function leafSprite(l, dpr) {
+      const r = l.r;
+      return sprite(r, dpr, (c) => {
+        c.save();
+        shadow(c, dpr, l.rot, 4, 0.5);
+        c.fillStyle = LEAF_BROWNS[(Math.random() * LEAF_BROWNS.length) | 0];
+        c.beginPath();
+        c.moveTo(-r, 0);
+        c.quadraticCurveTo(0, -r * 0.62, r, 0);
+        c.quadraticCurveTo(0, r * 0.62, -r, 0);
+        c.fill();
+        c.restore();
+        c.strokeStyle = "rgba(30, 20, 10, 0.55)";
+        c.lineWidth = 0.8;
+        c.beginPath();
+        c.moveTo(-r - 4, 0.6);
+        c.lineTo(r * 0.85, 0);
+        c.stroke();
+      });
+    }
+
     function flowerSprite(l, dpr) {
       const r = l.r;
       return sprite(r, dpr, (c) => {
@@ -498,7 +740,11 @@
     function buildLilies(dpr) {
       if (!lilies) lilies = makeLilies();
       for (const l of lilies)
-        l.sprite = l.flower ? flowerSprite(l, dpr) : padSprite(l, dpr);
+        l.sprite = l.flower
+          ? flowerSprite(l, dpr)
+          : l.leaf
+            ? leafSprite(l, dpr)
+            : padSprite(l, dpr);
     }
 
     function onPad(x, y) {
@@ -529,12 +775,12 @@
     function spawn() {
       for (let i = 0; i < POOL; i++) {
         if (age[i] < LIFE) continue;
-        // Drops landing on a pad leave no ring.
+        // Drops landing on a pad or in the reeds leave no ring.
         let tries = 0;
         do {
           rx[i] = Math.random() * w;
           ry[i] = Math.random() * h;
-        } while (onPad(rx[i], ry[i]) && ++tries < 4);
+        } while ((onPad(rx[i], ry[i]) || onReeds(rx[i], ry[i])) && ++tries < 4);
         age[i] = 0;
         amp[i] = 0.5 + Math.random() * 0.5; // drop size variety
         return;
@@ -565,10 +811,13 @@
       resize(W, H, dpr) {
         w = W;
         h = H;
+        if (!lilies) lilies = makeLilies();
+        if (!swamp) swamp = makeSwamp();
         buildBed();
         buildLilies(dpr);
-        // A light, steady drizzle: ~1 drop/s on a laptop screen.
-        rate = Math.max(0.7, Math.min(2.5, (w * h) / 900000));
+        buildGlow(dpr);
+        // A sparse drizzle: under 1 drop/s on a laptop screen.
+        rate = Math.max(0.5, Math.min(1.6, (w * h) / 1500000));
         if (!age.some((a) => a < LIFE))
           for (let i = 0; i < Math.round(rate * 3); i++) {
             spawn();
@@ -605,10 +854,11 @@
 
         // Lit from the top left: a pale crest edge above a dark trough edge.
         ctx.lineWidth = 1.3;
-        strokeRings("0, 0, 0", 0.7, OFF);
-        strokeRings(theme.starRgb, 0.42, -OFF);
+        strokeRings("0, 0, 0", 0.6, OFF);
+        strokeRings(theme.starRgb, 0.34, -OFF);
 
         drawLilies(t);
+        drawFlies(t);
       },
     };
   }
