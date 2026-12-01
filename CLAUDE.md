@@ -42,7 +42,7 @@ Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut
 
 Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-renders everything with `replaceChildren`. Listeners are therefore delegated to stable containers and dispatch on `data-action`.
 
-`shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are skeletons shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching skeleton change.
+`shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are skeletons shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching skeleton change. The `addStyle` setting picks how they look: `ghost` (default) and `accent` differ only in CSS, while `rail` replaces the skeleton with a bare plus (`.add-rail`).
 
 ### Adding a setting
 

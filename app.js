@@ -382,8 +382,15 @@
     });
   }
 
-  // The add buttons are dashed skeletons of what they create, shaped to match
-  // the current style so they sit in the row like the next item.
+  // The add buttons are faint frosted skeletons of what they create, shaped to
+  // match the current style so they sit in the row like the next item; the
+  // accent style only recolors them (CSS). The rail style is a bare plus.
+  const isRail = (btn) => {
+    if (Starp.settings.addStyle !== "rail") return false;
+    btn.className = "add-btn add-rail";
+    btn.innerHTML = ICON_PLUS;
+    return true;
+  };
   const ICON_PLUS =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   const skelBar = (text) => {
@@ -399,6 +406,7 @@
 
   // Shortcut skeleton, for the favorites row and the tile dialog.
   function renderAddFav(btn, style, label) {
+    if (isRail(btn)) return;
     btn.className = "add-btn add-fav style-" + style;
     if (style === "preview") {
       const meta = el("span", "sk-meta");
@@ -411,6 +419,7 @@
   }
 
   function renderAddTile(style, cap) {
+    if (isRail(addTileBtn)) return;
     addTileBtn.className = "add-btn add-tile style-" + style;
     const head = el("span", "thead");
     head.append(skelBar("Add tile"));
@@ -818,7 +827,8 @@
     if (
       s.favStyle !== prev.favStyle ||
       s.tileStyle !== prev.tileStyle ||
-      s.tileGrid !== prev.tileGrid
+      s.tileGrid !== prev.tileGrid ||
+      s.addStyle !== prev.addStyle
     ) {
       renderAll();
       loadThumbs();

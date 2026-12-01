@@ -222,8 +222,9 @@
                 align-items: center;
             }
 
-            /* Add buttons: a dashed skeleton of the element they create, flowing in
-               the row as its next item (the lists are display: contents). */
+            /* Add buttons: a faint frosted slot shaped like the element they
+               create, flowing in the row as its next item (the lists are
+               display: contents). */
             .add-btn {
                 /* Drawn straight on the (always dark) background, so it uses
                    the scene colors instead of the theme's. */
@@ -231,6 +232,9 @@
                 --text: var(--on-scene);
                 --accent: var(--on-scene-accent);
                 --well: rgba(255, 255, 255, 0.05);
+                --add-fill: rgba(255, 255, 255, 0.035);
+                --add-fill-hover: rgba(255, 255, 255, 0.08);
+                --add-rim: rgba(255, 255, 255, 0.07);
                 position: relative;
                 flex: none;
                 display: flex;
@@ -239,9 +243,9 @@
                 justify-content: center;
                 gap: 8px;
                 margin: 0;
-                border: 1.5px dashed
-                    color-mix(in srgb, var(--muted) 55%, transparent);
-                background: transparent;
+                border: 1px solid var(--add-rim);
+                background: var(--add-fill);
+                backdrop-filter: blur(8px);
                 color: var(--muted);
                 font: inherit;
                 text-align: left;
@@ -254,13 +258,49 @@
             .add-btn:hover,
             .add-btn:focus-visible {
                 color: var(--text);
-                border-color: var(--accent);
+                border-color: color-mix(
+                    in srgb,
+                    var(--accent) 60%,
+                    transparent
+                );
+                background: var(--add-fill-hover);
                 outline: none;
             }
             .add-btn svg {
                 width: 20px;
                 height: 20px;
                 flex: none;
+            }
+            /* addStyle "accent": the same skeleton, tinted with the accent.
+               :is() carries #td-add's specificity so the dialog follows too. */
+            :root[data-add-style="accent"] :is(.add-btn, #td-add) {
+                --well: color-mix(in srgb, var(--accent) 12%, transparent);
+                --add-fill: linear-gradient(
+                    160deg,
+                    color-mix(in srgb, var(--accent) 22%, transparent),
+                    color-mix(in srgb, var(--accent) 6%, transparent)
+                );
+                --add-fill-hover: linear-gradient(
+                    160deg,
+                    color-mix(in srgb, var(--accent) 32%, transparent),
+                    color-mix(in srgb, var(--accent) 14%, transparent)
+                );
+                --add-rim: color-mix(in srgb, var(--accent) 35%, transparent);
+                color: color-mix(in srgb, var(--accent) 70%, var(--text));
+            }
+            /* addStyle "rail": a slim full-height bar after the last item
+               instead of a skeleton (app.js renders just the plus). */
+            .add-btn.add-rail {
+                align-self: stretch;
+                width: 26px;
+                min-height: calc(var(--icon) + 24px);
+                padding: 0;
+                gap: 0;
+                border-radius: 13px;
+            }
+            .add-rail svg {
+                width: 14px;
+                height: 14px;
             }
             .sk-bar {
                 max-width: 100%;
@@ -300,8 +340,7 @@
             }
             .add-fav .sk-thumb {
                 aspect-ratio: 16 / 10;
-                border-bottom: 1.5px dashed
-                    color-mix(in srgb, var(--muted) 35%, transparent);
+                border-bottom: 1px solid var(--add-rim);
             }
             .add-fav .sk-meta {
                 display: flex;
@@ -859,7 +898,7 @@
                 --my: -9999px;
             }
             .add-btn {
-                --spot-border: 1.5px;
+                --spot-border: 1px;
                 /* dark-theme glass whatever the theme: it sits on the background */
                 --glass-sheen: rgb(255 255 255 / 0.18);
                 --glass-rim: rgb(255 255 255 / 0.7);
@@ -1423,6 +1462,13 @@
                 --well: inherit;
                 --glass-sheen: inherit;
                 --glass-rim: inherit;
+                --add-fill: var(--well);
+                --add-fill-hover: color-mix(
+                    in srgb,
+                    var(--text) 8%,
+                    transparent
+                );
+                --add-rim: var(--border);
             }
             .td-foot {
                 display: flex;
@@ -1626,6 +1672,30 @@
                                         name="glass"
                                         value="subtle"
                                     /><span>Subtle</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Add buttons</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="addStyle"
+                                        value="ghost"
+                                    /><span>Ghost</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="addStyle"
+                                        value="accent"
+                                    /><span>Accent</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="addStyle"
+                                        value="rail"
+                                    /><span>Rail</span></label
                                 >
                             </div>
                         </fieldset>
