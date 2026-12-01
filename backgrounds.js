@@ -166,7 +166,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Ripples ("Rain"): rain drops on a calm pond, seen straight from above.
+  // Ripples ("Rain"): rain drops on a calm lily pond, seen straight from above.
   // The water itself is a static texture baked once per resize; each frame
   // is one blit plus a few batched ring strokes.
   // ---------------------------------------------------------------------------
@@ -194,7 +194,8 @@
     let w = 0,
       h = 0,
       rate = 1,
-      spawnAcc = 0;
+      spawnAcc = 0,
+      lilies = null;
 
     // Value noise on a hashed lattice: deterministic per page load, so the
     // texture keeps its shape when the window is resized.
@@ -303,11 +304,237 @@
       bc.fillRect(0, 0, w, h);
     }
 
+    // Water lilies: a few clusters of pads (and the odd flower) near the
+    // banks, clear of the centered UI. Each is a sprite pre-rendered per
+    // resize and drawn above the ripples with a slow, slight drift.
+    // Positions are fractions of the screen plus a pixel offset, so clusters
+    // keep their place and shape across resizes.
+    function makeLilies() {
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const list = [];
+      const clusters = 2 + ((Math.random() * 2) | 0);
+      for (let c = 0; c < clusters; c++) {
+        // Alternate between the side and the top/bottom bands.
+        const edge = (v) => (v < 0.5 ? rand(0.02, 0.16) : rand(0.84, 0.98));
+        const side = c % 2 === 0;
+        const fx = side ? edge(Math.random()) : rand(0.1, 0.9);
+        const fy = side ? rand(0.1, 0.9) : edge(Math.random());
+        const pads = [];
+        const n = 3 + ((Math.random() * 4) | 0);
+        for (let tries = 0; pads.length < n && tries < 60; tries++) {
+          const r = pads.length ? rand(14, 34) : rand(32, 46);
+          const a = rand(0, TAU),
+            d = pads.length ? rand(30, 120) : 0;
+          const dx = Math.cos(a) * d,
+            dy = Math.sin(a) * d;
+          // Pads may touch but barely overlap.
+          if (
+            pads.some(
+              (p) => Math.hypot(p.dx - dx, p.dy - dy) < (p.r + r) * 0.92,
+            )
+          )
+            continue;
+          pads.push({ fx, fy, dx, dy, r, flower: false, rot: rand(0, TAU) });
+        }
+        list.push(...pads);
+        // Most clusters bloom: a flower resting on the edge of a pad.
+        if (Math.random() < 0.75) {
+          const p = pads[0]; // the largest
+          const a = rand(0, TAU);
+          list.push({
+            fx,
+            fy,
+            dx: p.dx + Math.cos(a) * p.r * 0.45,
+            dy: p.dy + Math.sin(a) * p.r * 0.45,
+            r: rand(15, 21),
+            flower: true,
+            rot: rand(0, TAU),
+          });
+        }
+      }
+      for (const l of list) l.phase = rand(0, TAU);
+      return list;
+    }
+
+    function sprite(r, dpr, paint) {
+      const span = Math.ceil((r + 8) * 2); // margin for the drop shadow
+      const s = document.createElement("canvas");
+      s.width = s.height = Math.ceil(span * dpr);
+      const c = s.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, (span * dpr) / 2, (span * dpr) / 2);
+      paint(c, dpr);
+      return { canvas: s, span };
+    }
+
+    // Shadow offsets ignore the transform, so they are turned by -rot here
+    // to land bottom right once the sprite is drawn rotated.
+    function shadow(c, dpr, rot, blur, alpha) {
+      const cs = Math.cos(-rot),
+        sn = Math.sin(-rot);
+      c.shadowColor = `rgba(0, 0, 0, ${alpha})`;
+      c.shadowBlur = blur * dpr;
+      c.shadowOffsetX = (1.5 * cs - 2.5 * sn) * dpr;
+      c.shadowOffsetY = (1.5 * sn + 2.5 * cs) * dpr;
+    }
+
+    // Lighting is fixed to the top left (like the ripples), but sprites are
+    // rotated when drawn; `rot` is undone here so the light stays put.
+    function padSprite(l, dpr) {
+      const r = l.r;
+      return sprite(r, dpr, (c) => {
+        const gap = 0.14 + Math.random() * 0.1; // half-width of the slit
+        const notch = Math.random() * TAU;
+        const k = 2 + ((Math.random() * 3) | 0),
+          ph = Math.random() * TAU;
+        const STEPS = 56;
+        const edge = new Path2D();
+        edge.moveTo(0, 0);
+        for (let i = 0; i <= STEPS; i++) {
+          const a = notch + gap + ((TAU - 2 * gap) * i) / STEPS;
+          const rr = r * (1 + 0.03 * Math.sin(a * k + ph));
+          edge.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        edge.closePath();
+
+        const lx = Math.cos(-l.rot - 2.36) * r * 0.4,
+          ly = Math.sin(-l.rot - 2.36) * r * 0.4;
+        const g = c.createRadialGradient(lx, ly, 0, 0, 0, r * 1.1);
+        g.addColorStop(0, "rgb(44, 70, 42)");
+        g.addColorStop(1, "rgb(20, 38, 26)");
+        c.save();
+        shadow(c, dpr, l.rot, 6, 0.6);
+        c.fillStyle = g;
+        // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
+        c.fill(edge);
+        c.restore();
+
+        c.save();
+        c.clip(edge);
+        // Veins from the center toward the rim.
+        c.strokeStyle = "rgba(130, 160, 110, 0.16)";
+        c.lineWidth = 0.7;
+        c.beginPath();
+        const V = 13;
+        for (let v = 0; v < V; v++) {
+          const a = notch + gap + ((TAU - 2 * gap) * (v + 0.5)) / V;
+          c.moveTo(0, 0);
+          c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        c.stroke();
+        // Slightly curled, darker rim (half the stroke is clipped away).
+        c.strokeStyle = "rgba(0, 0, 0, 0.28)";
+        c.lineWidth = 3;
+        c.stroke(edge);
+        c.restore();
+        c.strokeStyle = "rgba(160, 200, 140, 0.18)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(0, 0, r * 0.98, -l.rot - 3.4, -l.rot - 1.3);
+        c.stroke();
+      });
+    }
+
+    function flowerSprite(l, dpr) {
+      const r = l.r;
+      return sprite(r, dpr, (c) => {
+        const g = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
+        g.addColorStop(0, "rgb(236, 226, 230)");
+        g.addColorStop(1, "rgb(176, 128, 152)");
+        const layers = [
+          [9, 1, 0.3, 0],
+          [9, 0.78, 0.28, 0.5],
+          [7, 0.55, 0.26, 0.25],
+        ];
+        for (let li = 0; li < layers.length; li++) {
+          const [n, len, wid, off] = layers[li];
+          c.save();
+          if (li === 0) shadow(c, dpr, l.rot, 5, 0.5);
+          c.fillStyle = g;
+          c.strokeStyle = "rgba(90, 40, 70, 0.35)";
+          c.lineWidth = 0.5;
+          for (let i = 0; i < n; i++) {
+            const a = ((i + off) / n) * TAU;
+            const ca = Math.cos(a),
+              sa = Math.sin(a);
+            const L = r * len,
+              W = r * wid;
+            // A pointed petal along angle a.
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.quadraticCurveTo(
+              ca * L * 0.5 - sa * W,
+              sa * L * 0.5 + ca * W,
+              ca * L,
+              sa * L,
+            );
+            c.quadraticCurveTo(
+              ca * L * 0.5 + sa * W,
+              sa * L * 0.5 - ca * W,
+              0,
+              0,
+            );
+            c.fill();
+            c.stroke();
+          }
+          c.restore();
+        }
+        c.fillStyle = "rgb(214, 172, 70)";
+        c.beginPath();
+        c.arc(0, 0, r * 0.17, 0, TAU);
+        c.fill();
+        c.fillStyle = "rgb(240, 206, 110)";
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * TAU;
+          c.fillRect(
+            Math.cos(a) * r * 0.2 - 0.6,
+            Math.sin(a) * r * 0.2 - 0.6,
+            1.2,
+            1.2,
+          );
+        }
+      });
+    }
+
+    function buildLilies(dpr) {
+      if (!lilies) lilies = makeLilies();
+      for (const l of lilies)
+        l.sprite = l.flower ? flowerSprite(l, dpr) : padSprite(l, dpr);
+    }
+
+    function onPad(x, y) {
+      for (const l of lilies) {
+        if (l.flower) continue;
+        const dx = l.fx * w + l.dx - x,
+          dy = l.fy * h + l.dy - y;
+        if (dx * dx + dy * dy < (l.r + 3) * (l.r + 3)) return true;
+      }
+      return false;
+    }
+
+    function drawLilies(t) {
+      for (const l of lilies) {
+        // A barely-there drift and turn, as if nudged by the rain.
+        const x = l.fx * w + l.dx + Math.sin(t * 0.13 + l.phase) * 1.2,
+          y = l.fy * h + l.dy + Math.cos(t * 0.11 + l.phase) * 1.2;
+        const a = l.rot + Math.sin(t * 0.2 + l.phase) * 0.03;
+        const cs = Math.cos(a) * dprScale,
+          sn = Math.sin(a) * dprScale;
+        ctx.setTransform(cs, sn, -sn, cs, x * dprScale, y * dprScale);
+        const { canvas: s, span } = l.sprite;
+        ctx.drawImage(s, -span / 2, -span / 2, span, span);
+      }
+      ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
+    }
+
     function spawn() {
       for (let i = 0; i < POOL; i++) {
         if (age[i] < LIFE) continue;
-        rx[i] = Math.random() * w;
-        ry[i] = Math.random() * h;
+        // Drops landing on a pad leave no ring.
+        let tries = 0;
+        do {
+          rx[i] = Math.random() * w;
+          ry[i] = Math.random() * h;
+        } while (onPad(rx[i], ry[i]) && ++tries < 4);
         age[i] = 0;
         amp[i] = 0.5 + Math.random() * 0.5; // drop size variety
         return;
@@ -335,10 +562,11 @@
       // Slow, soft motion: 30fps is indistinguishable here.
       fps: 30,
 
-      resize(W, H) {
+      resize(W, H, dpr) {
         w = W;
         h = H;
         buildBed();
+        buildLilies(dpr);
         // A light, steady drizzle: ~1 drop/s on a laptop screen.
         rate = Math.max(0.7, Math.min(2.5, (w * h) / 900000));
         if (!age.some((a) => a < LIFE))
@@ -379,6 +607,8 @@
         ctx.lineWidth = 1.3;
         strokeRings("0, 0, 0", 0.7, OFF);
         strokeRings(theme.starRgb, 0.42, -OFF);
+
+        drawLilies(t);
       },
     };
   }
