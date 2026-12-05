@@ -108,6 +108,7 @@ window.Starp = (() => {
     root.dataset.addStyle = settings.addStyle;
     root.dataset.favSize = settings.favSize;
     root.dataset.tileSize = settings.tileSize;
+    root.dataset.tileStyle = settings.tileStyle;
     root.dataset.tileGrid = settings.tileGrid;
     root.dataset.showSearch = settings.showSearch;
     root.dataset.showTiles = settings.showTiles;
