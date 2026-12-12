@@ -56,15 +56,53 @@
     }
     if (input.type !== "radio") return;
     if (input.value === "preview") requestPreviewAccess();
+    // No image on this device yet: pick one first; choosing it switches over.
+    if (input.name === "background" && input.value === "image") {
+      if (Starp.bgImage?.has !== true) {
+        syncInputs(Starp.settings);
+        pickImage();
+        return;
+      }
+    }
     Starp.setSetting(input.name, input.value);
   });
 
   allowBtn.addEventListener("click", requestPreviewAccess);
 
+  // ---- Custom background image ----
+  const imageHint = document.getElementById("bg-image-hint");
+  const imageNote = imageHint.querySelector("span");
+  const imageFile = document.getElementById("bg-image-file");
+  const IMAGE_NOTE = imageNote.textContent;
+
+  function pickImage() {
+    imageNote.textContent = IMAGE_NOTE;
+    imageFile.value = "";
+    imageFile.click();
+  }
+
+  imageFile.addEventListener("change", async () => {
+    const file = imageFile.files[0];
+    if (!file || !Starp.bgImage) return;
+    try {
+      await Starp.bgImage.set(file);
+    } catch {
+      imageHint.hidden = false;
+      imageNote.textContent = "That image couldn't be read. Try another file.";
+    }
+  });
+  document.getElementById("bg-image-pick").addEventListener("click", pickImage);
+
+  function updateImageHint(s) {
+    imageHint.hidden = s.background !== "image";
+  }
+
   Starp.onSettings((s) => {
     syncInputs(s);
     updateHint();
+    updateImageHint(s);
   });
   syncInputs(Starp.settings);
   updateHint();
+  updateImageHint(Starp.settings);
 })();

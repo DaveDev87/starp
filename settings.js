@@ -56,7 +56,15 @@ window.Starp = (() => {
   const TOGGLE = ["on", "off"];
   const OPTIONS = {
     theme: ["dark", "light", "auto"],
-    background: ["particles", "ripples", "space", "orbs", "circuit", "waves"],
+    background: [
+      "particles",
+      "ripples",
+      "space",
+      "orbs",
+      "circuit",
+      "waves",
+      "image",
+    ],
     glass: ["strong", "subtle"],
     addStyle: ["ghost", "accent", "rail"],
     favSize: SIZES,

@@ -1805,6 +1805,23 @@
   // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
+  // Blank canvas under a custom image: one frame, then the loop stays off.
+  function Plain() {
+    let w = 0,
+      h = 0;
+    return {
+      still: true,
+      resize(cw, ch) {
+        w = cw;
+        h = ch;
+      },
+      draw() {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+      },
+    };
+  }
+
   const SCENES = {
     particles: Particles,
     ripples: Ripples,
@@ -1812,6 +1829,7 @@
     orbs: Orbs,
     circuit: Circuit,
     waves: Waves,
+    plain: Plain,
   };
 
   let scene = null,
@@ -1852,7 +1870,7 @@
   }
 
   function start() {
-    if (raf || reduceMotion || document.hidden) return;
+    if (raf || reduceMotion || document.hidden || scene.still) return;
     last = lastDraw = 0;
     raf = requestAnimationFrame(frame);
   }
@@ -1888,11 +1906,145 @@
     document.hidden ? stop() : start();
   });
 
+  // ---------------------------------------------------------------------------
+  // Custom image: picked by the user, downscaled and kept device-locally in
+  // IndexedDB (too big for sync, and works without chrome.* too). Only the
+  // "image" setting syncs; a device without its own image shows particles.
+  // ---------------------------------------------------------------------------
+  const img = document.getElementById("bg-img");
+  const IMAGE_KEY = "bgImage";
+  let dbp = null;
+  function db() {
+    dbp ??= new Promise((res, rej) => {
+      const r = indexedDB.open("starp", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    return dbp;
+  }
+  async function idb(mode, op) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const t = d.transaction("kv", mode);
+      const req = op(t.objectStore("kv"));
+      t.oncomplete = () => res(req.result);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  }
+
+  // Big enough to cover the screen at its device pixel ratio in either
+  // orientation, re-encoded so the stored copy is small and quick to decode.
+  async function prepare(file) {
+    const bmp = await createImageBitmap(file);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const side = Math.max(screen.width, screen.height) * dpr;
+    const k = Math.min(
+      1,
+      side / Math.min(bmp.width, bmp.height),
+      Math.sqrt(16e6 / (bmp.width * bmp.height)),
+    );
+    const w = Math.max(1, Math.round(bmp.width * k)),
+      h = Math.max(1, Math.round(bmp.height * k));
+    const c = new OffscreenCanvas(w, h);
+    c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+    bmp.close();
+    return c.convertToBlob({ type: "image/webp", quality: 0.9 });
+  }
+
+  let wanted = "", // the background setting being shown
+    imageUrl = "",
+    hasImage = null, // null until the first lookup settles
+    loadSeq = 0;
+
+  function hideImage() {
+    img.classList.remove("shown");
+    img.hidden = true;
+    img.removeAttribute("src");
+    if (imageUrl) URL.revokeObjectURL(imageUrl);
+    imageUrl = "";
+  }
+
+  async function showImage() {
+    const seq = ++loadSeq;
+    const blob = await idb("readonly", (s) => s.get(IMAGE_KEY)).catch(
+      () => undefined,
+    );
+    hasImage = blob instanceof Blob;
+    if (seq !== loadSeq || wanted !== "image") return;
+    if (!hasImage) {
+      hideImage();
+      use("particles");
+      start();
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    img.src = url;
+    img.hidden = false;
+    await img.decode().catch(() => {});
+    if (seq !== loadSeq) return URL.revokeObjectURL(url);
+    if (imageUrl && imageUrl !== url) URL.revokeObjectURL(imageUrl);
+    imageUrl = url;
+    img.classList.add("shown");
+    use("plain");
+    stop();
+  }
+
+  function choose(name) {
+    wanted = name;
+    // The current scene keeps running until the image fades in over it.
+    if (name === "image") return void showImage();
+    loadSeq++;
+    hideImage();
+    use(name);
+    start();
+  }
+
+  // Other open tabs pick up a newly chosen image.
+  const channel =
+    "BroadcastChannel" in window ? new BroadcastChannel("starp") : null;
+  if (channel)
+    channel.onmessage = (e) => {
+      if (e.data !== IMAGE_KEY) return;
+      hasImage = true;
+      if (wanted === "image") showImage();
+    };
+
+  if (window.Starp)
+    Starp.bgImage = {
+      get has() {
+        return hasImage;
+      },
+      // Stores the file as the background image and switches to it.
+      async set(file) {
+        const blob = await prepare(file);
+        await idb("readwrite", (s) => s.put(blob, IMAGE_KEY));
+        hasImage = true;
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel
+        channel?.postMessage(IMAGE_KEY);
+        if (Starp.settings.background === "image") showImage();
+        else Starp.setSetting("background", "image");
+      },
+    };
+
   readTheme();
-  use(window.Starp ? Starp.settings.background : "particles");
+  wanted = window.Starp ? Starp.settings.background : "particles";
+  if (wanted === "image") {
+    // Blank until the image is read, rather than a flash of another scene.
+    use("plain");
+    showImage();
+  } else {
+    use(wanted);
+    // So the panel knows whether picking "Image" needs a file first.
+    requestIdleCallback(() => {
+      idb("readonly", (s) => s.count(IMAGE_KEY))
+        .then((n) => (hasImage ??= n > 0))
+        .catch(() => (hasImage ??= false));
+    });
+  }
   if (window.Starp)
     Starp.onSettings((s, prev) => {
-      if (s.background !== prev.background) use(s.background);
+      if (s.background !== prev.background) choose(s.background);
     });
   start();
 })();

@@ -169,6 +169,23 @@
                 display: block;
                 z-index: 0;
             }
+            /* Custom image background, over the canvas (which then sits idle).
+               Dimmed a little: the UI on it is styled for a dark scene. */
+            #bg-img {
+                position: fixed;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                z-index: 0;
+                filter: brightness(0.82);
+                opacity: 0;
+                transition: opacity 0.25s;
+                pointer-events: none;
+            }
+            #bg-img.shown {
+                opacity: 1;
+            }
 
             /* ---------- Layout: tiles row, then favorites row ----------
      Content fills left to right inside the side margins, so existing items
@@ -1359,6 +1376,9 @@
             .hint span {
                 flex: 1;
             }
+            #bg-image-hint {
+                margin: -4px 0 12px;
+            }
 
             /* ---------- Dialogs ---------- */
             dialog {
@@ -1531,6 +1551,7 @@
     </head>
     <body>
         <canvas id="bg" aria-hidden="true"></canvas>
+        <img id="bg-img" alt="" aria-hidden="true" hidden />
 
         <main class="stack">
             <form id="search" class="search" role="search" autocomplete="off">
@@ -1706,9 +1727,31 @@
                                         name="background"
                                         value="waves"
                                     /><span>Waves</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="image"
+                                    /><span>Image</span></label
                                 >
                             </div>
                         </fieldset>
+                        <p class="hint" id="bg-image-hint" hidden>
+                            <span>Stored on this device only.</span
+                            ><button
+                                type="button"
+                                class="btn small"
+                                id="bg-image-pick"
+                            >
+                                Change image
+                            </button>
+                            <input
+                                type="file"
+                                id="bg-image-file"
+                                accept="image/*"
+                                hidden
+                            />
+                        </p>
                         <fieldset class="group">
                             <legend>Glass</legend>
                             <div class="seg">
