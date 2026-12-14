@@ -27,6 +27,13 @@
                 --on-scene-muted: #8a8fa3;
                 --on-scene-accent: #7aa2ff;
             }
+            /* The one exception: the ASCII background is white. */
+            :root[data-background="ascii"] {
+                --scene-bg: #ffffff;
+                --on-scene: #1a1d29;
+                --on-scene-muted: #6b7080;
+                --on-scene-accent: #3a66e8;
+            }
 
             /* ---------- Theme tokens ---------- */
             :root {
@@ -976,6 +983,15 @@
                 --glass-sheen: rgb(255 255 255 / 0.1);
                 --glass-rim: rgb(255 255 255 / 0.45);
             }
+            /* On the white ASCII background the add buttons are dark glass. */
+            :root[data-background="ascii"] .add-btn {
+                --well: rgba(0, 0, 0, 0.04);
+                --add-fill: rgba(255, 255, 255, 0.55);
+                --add-fill-hover: rgba(255, 255, 255, 0.8);
+                --add-rim: rgba(0, 0, 0, 0.12);
+                --glass-sheen: rgb(0 0 0 / 0.05);
+                --glass-rim: rgb(255 255 255 / 0.9);
+            }
             .fav > .tile::after,
             .tcard::after,
             .search::after,
@@ -1727,6 +1743,12 @@
                                         name="background"
                                         value="waves"
                                     /><span>Waves</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="background"
+                                        value="ascii"
+                                    /><span>ASCII</span></label
                                 ><label
                                     ><input
                                         type="radio"

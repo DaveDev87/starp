@@ -63,6 +63,7 @@ window.Starp = (() => {
       "orbs",
       "circuit",
       "waves",
+      "ascii",
       "image",
     ],
     glass: ["strong", "subtle"],
@@ -112,6 +113,8 @@ window.Starp = (() => {
 
   function apply() {
     root.dataset.theme = settings.theme;
+    // "ascii" is a light scene: CSS swaps the --scene-* / --on-scene* colors.
+    root.dataset.background = settings.background;
     root.dataset.glass = settings.glass;
     root.dataset.addStyle = settings.addStyle;
     root.dataset.favSize = settings.favSize;

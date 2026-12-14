@@ -52,7 +52,7 @@ Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-r
 
 ### Styling
 
-- The canvas background is dark in every theme (`--scene-*`). Anything drawn straight on it (add buttons, the gear at rest) uses `--on-scene*` colors, not theme tokens.
+- The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (add buttons, the gear at rest) uses `--on-scene*` colors, not theme tokens; the add buttons also have an ascii override for their fills.
 - Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. This includes the frosted-glass overrides. Edit both.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
 - `.fav > .tile`, `.tcard` and `.add-btn` use `::before` for the glass lens and `::after` for the spotlight ring, both driven by `--mx` / `--my` from `app.js` (`SPOT_SEL`).

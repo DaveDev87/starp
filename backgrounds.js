@@ -1803,6 +1803,146 @@
   }
 
   // ---------------------------------------------------------------------------
+  // ASCII: the one light scene. A monospace grid on white whose glyphs follow
+  // a slowly flowing field; the field drifts between three patterns (plasma,
+  // rings, warped bands), so the art keeps reshaping itself. Each row is one
+  // fillText per gray tone, so a frame is a few hundred draw calls at most.
+  // ---------------------------------------------------------------------------
+  function Ascii() {
+    const RAMP = " .,:;-=+*o#%@";
+    const LAST = RAMP.length - 1;
+    const FONT_PX = 16;
+    const LINE = 19;
+    const TONES = [
+      "rgba(0, 0, 0, 0.13)",
+      "rgba(0, 0, 0, 0.22)",
+      "rgba(0, 0, 0, 0.32)",
+    ];
+    const NT = TONES.length;
+    const SPACE = 32;
+    const FONT = `${FONT_PX}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+
+    let w = 0,
+      h = 0,
+      cw = 8,
+      cols = 0,
+      rows = 0,
+      radius, // per cell: distance from the center, in cells
+      falloff, // per cell: how strongly the rings show
+      twist, // per cell: angle around the center, doubled
+      glyph, // per cell: ramp index for this frame
+      cx1, // per column / row terms, refreshed each frame
+      cx2,
+      ry1,
+      ry2,
+      line; // char codes of one row, reused for every row and tone
+
+    return {
+      fps: 24,
+
+      resize(W, H) {
+        w = W;
+        h = H;
+        ctx.font = FONT;
+        cw = ctx.measureText("M").width || 8;
+        cols = Math.ceil(w / cw) + 1;
+        rows = Math.ceil(h / LINE) + 1;
+        const n = cols * rows;
+        radius = new Float32Array(n);
+        falloff = new Float32Array(n);
+        twist = new Float32Array(n);
+        glyph = new Uint8Array(n);
+        const mx = cols / 2,
+          my = rows / 2;
+        // Cells are about twice as tall as wide: scale y so rings stay round.
+        const ky = LINE / cw;
+        for (let r = 0, i = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++, i++) {
+            const dx = c - mx,
+              dy = (r - my) * ky;
+            radius[i] = Math.sqrt(dx * dx + dy * dy);
+            falloff[i] = Math.exp(-radius[i] * 0.012);
+            twist[i] = Math.atan2(dy, dx) * 2;
+          }
+        }
+        cx1 = new Float32Array(cols);
+        cx2 = new Float32Array(cols);
+        ry1 = new Float32Array(rows);
+        ry2 = new Float32Array(rows);
+        line = new Uint16Array(cols);
+      },
+
+      draw(t) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+
+        // Pattern weights: each fades in and out over a ~40 s cycle.
+        const ph = t * 0.15;
+        let wa = 0.5 + 0.5 * Math.sin(ph),
+          wb = 0.5 + 0.5 * Math.sin(ph + 2.094),
+          wc = 0.5 + 0.5 * Math.sin(ph + 4.189);
+        wa *= wa;
+        wb *= wb;
+        wc *= wc;
+        const wsum = wa + wb + wc;
+        wa /= wsum;
+        wb /= wsum;
+        wc /= wsum;
+
+        for (let c = 0; c < cols; c++) {
+          cx1[c] = Math.sin(c * 0.09 + t * 0.35);
+          cx2[c] = Math.sin(c * 0.045 - t * 0.22);
+        }
+        for (let r = 0; r < rows; r++) {
+          ry1[r] = Math.sin(r * 0.17 - t * 0.28);
+          ry2[r] = Math.cos(r * 0.11 + t * 0.19);
+        }
+
+        // The field, once per cell.
+        const ta = t * 0.5,
+          tb = t * 0.9,
+          td = t * 0.3;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const y1 = ry1[r],
+            y2 = ry2[r] * 1.6 + r * 0.1 + td;
+          for (let c = 0; c < cols; c++, i++) {
+            const rad = radius[i];
+            // plasma
+            const a = (cx1[c] + y1 + Math.sin(rad * 0.12 - ta)) / 3;
+            // rings, twisted a little by the angle
+            const b = Math.sin(rad * 0.22 - tb + twist[i]) * falloff[i];
+            // warped diagonal bands
+            const d = Math.sin(c * 0.06 + cx2[c] * 2.2 + y2);
+            const v = (wa * a + wb * b + wc * d) * 0.5 + 0.5; // 0..1
+            glyph[i] = (v * v * (3 - 2 * v) * LAST + 0.5) | 0;
+          }
+        }
+
+        // Denser glyphs are drawn darker: each tone takes a third of the ramp.
+        ctx.font = FONT;
+        ctx.textBaseline = "top";
+        for (let tone = 0; tone < NT; tone++) {
+          const lo = 1 + (tone * LAST) / NT,
+            hi = 1 + ((tone + 1) * LAST) / NT;
+          ctx.fillStyle = TONES[tone];
+          for (let r = 0, i = 0; r < rows; r++) {
+            let any = false;
+            for (let c = 0; c < cols; c++, i++) {
+              const g = glyph[i];
+              if (g >= lo && g < hi) {
+                line[c] = RAMP.charCodeAt(g);
+                any = true;
+              } else line[c] = SPACE;
+            }
+            if (any)
+              ctx.fillText(String.fromCharCode.apply(null, line), 0, r * LINE);
+          }
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   // Blank canvas under a custom image: one frame, then the loop stays off.
@@ -1829,6 +1969,7 @@
     orbs: Orbs,
     circuit: Circuit,
     waves: Waves,
+    ascii: Ascii,
     plain: Plain,
   };
 
@@ -1883,6 +2024,7 @@
     if (!SCENES[name]) name = "particles";
     if (name === sceneName) return;
     sceneName = name;
+    readTheme(); // the ascii setting swaps --scene-* for light values
     scene = SCENES[name]();
     clock = reduceMotion ? 10 : 0; // a still frame from mid-animation
     size();
