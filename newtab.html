@@ -1176,6 +1176,9 @@
                 background: var(--surface);
                 color: var(--text);
                 box-shadow: var(--shadow);
+                /* Monochrome accent: white on dark themes, black on light. */
+                --accent: var(--text);
+                --on-accent: var(--surface);
                 transition:
                     translate 0.2s ease,
                     opacity 0.2s ease,
