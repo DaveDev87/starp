@@ -38,10 +38,10 @@
             /* ---------- Theme tokens ---------- */
             :root {
                 color-scheme: dark;
-                --tile: rgba(22, 25, 36, 0.88);
-                --tile-hover: rgba(34, 39, 56, 0.94);
+                --tile: #11131c;
+                --tile-hover: #1a1d29;
                 --thumb-bg: #161a27;
-                --border: rgba(255, 255, 255, 0.1);
+                --border: #2b3042;
                 --text: #e8eaf0;
                 --muted: #8a8fa3;
                 --accent: #7aa2ff;
@@ -50,15 +50,18 @@
                 --surface: #11131c;
                 --input-bg: #0a0c13;
                 --letter-bg: #1d2233;
-                --well: rgba(255, 255, 255, 0.05);
-                --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+                --well: #171a25;
+                --shadow: none;
+                --mono:
+                    ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas,
+                    monospace;
             }
             :root[data-theme="light"] {
                 color-scheme: light;
-                --tile: rgba(255, 255, 255, 0.74);
-                --tile-hover: rgba(255, 255, 255, 0.86);
+                --tile: #ffffff;
+                --tile-hover: #eef0f5;
                 --thumb-bg: #e3e8f3;
-                --border: rgba(20, 30, 60, 0.1);
+                --border: #c9cedb;
                 --text: #1a1d29;
                 --muted: #5d6478;
                 --accent: #3a66e8;
@@ -67,16 +70,16 @@
                 --surface: #ffffff;
                 --input-bg: #f4f6fb;
                 --letter-bg: #e3e9fb;
-                --well: rgba(20, 30, 60, 0.05);
-                --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
+                --well: #f1f3f8;
+                --shadow: none;
             }
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
-                    --tile: rgba(255, 255, 255, 0.74);
-                    --tile-hover: rgba(255, 255, 255, 0.86);
+                    --tile: #ffffff;
+                    --tile-hover: #eef0f5;
                     --thumb-bg: #e3e8f3;
-                    --border: rgba(20, 30, 60, 0.1);
+                    --border: #c9cedb;
                     --text: #1a1d29;
                     --muted: #5d6478;
                     --accent: #3a66e8;
@@ -85,8 +88,8 @@
                     --surface: #ffffff;
                     --input-bg: #f4f6fb;
                     --letter-bg: #e3e9fb;
-                    --well: rgba(20, 30, 60, 0.05);
-                    --shadow: 0 10px 40px rgba(20, 30, 60, 0.15);
+                    --well: #f1f3f8;
+                    --shadow: none;
                 }
             }
 
@@ -160,12 +163,7 @@
                 color: var(--text);
             }
             body {
-                font:
-                    13px/1.4 system-ui,
-                    -apple-system,
-                    "Segoe UI",
-                    Roboto,
-                    sans-serif;
+                font: 13px/1.4 var(--mono);
                 overflow: hidden;
             }
             #bg {
@@ -308,10 +306,10 @@
                 --muted: var(--on-scene-muted);
                 --text: var(--on-scene);
                 --accent: var(--on-scene-accent);
-                --well: rgba(255, 255, 255, 0.05);
-                --add-fill: rgba(255, 255, 255, 0.035);
-                --add-fill-hover: rgba(255, 255, 255, 0.08);
-                --add-rim: rgba(255, 255, 255, 0.07);
+                --well: #1a1d29;
+                --add-fill: #0d0f16;
+                --add-fill-hover: #161925;
+                --add-rim: #2b3042;
                 position: relative;
                 flex: none;
                 display: flex;
@@ -322,7 +320,6 @@
                 margin: 0;
                 border: 1px solid var(--add-rim);
                 background: var(--add-fill);
-                backdrop-filter: blur(8px);
                 color: var(--muted);
                 font: inherit;
                 text-align: left;
@@ -335,11 +332,7 @@
             .add-btn:hover,
             .add-btn:focus-visible {
                 color: var(--text);
-                border-color: color-mix(
-                    in srgb,
-                    var(--accent) 60%,
-                    transparent
-                );
+                border-color: var(--accent);
                 background: var(--add-fill-hover);
                 outline: none;
             }
@@ -351,18 +344,18 @@
             /* addStyle "accent": the same skeleton, tinted with the accent.
                :is() carries #td-add's specificity so the dialog follows too. */
             :root[data-add-style="accent"] :is(.add-btn, #td-add) {
-                --well: color-mix(in srgb, var(--accent) 12%, transparent);
-                --add-fill: linear-gradient(
-                    160deg,
-                    color-mix(in srgb, var(--accent) 22%, transparent),
-                    color-mix(in srgb, var(--accent) 6%, transparent)
+                --well: color-mix(in srgb, var(--accent) 22%, var(--scene-bg));
+                --add-fill: color-mix(
+                    in srgb,
+                    var(--accent) 14%,
+                    var(--scene-bg)
                 );
-                --add-fill-hover: linear-gradient(
-                    160deg,
-                    color-mix(in srgb, var(--accent) 32%, transparent),
-                    color-mix(in srgb, var(--accent) 14%, transparent)
+                --add-fill-hover: color-mix(
+                    in srgb,
+                    var(--accent) 24%,
+                    var(--scene-bg)
                 );
-                --add-rim: color-mix(in srgb, var(--accent) 35%, transparent);
+                --add-rim: var(--accent);
                 color: color-mix(in srgb, var(--accent) 70%, var(--text));
             }
             /* addStyle "rail": a slim full-height bar after the last item
@@ -373,7 +366,6 @@
                 min-height: calc(var(--icon) + 24px);
                 padding: 0;
                 gap: 0;
-                border-radius: 13px;
             }
             .add-rail svg {
                 width: 14px;
@@ -397,12 +389,10 @@
             .add-fav {
                 width: var(--tile-w);
                 padding: 14px 8px 10px;
-                border-radius: 14px;
             }
             .add-fav .sk-ico {
                 width: var(--icon);
                 height: var(--icon);
-                border-radius: 8px;
             }
             .add-fav.style-icon {
                 padding: calc(var(--icon) * 0.45 + 4px);
@@ -430,7 +420,6 @@
                 flex: none;
                 width: 16px;
                 height: 16px;
-                border-radius: 4px;
             }
 
             /* Tile skeleton: mirrors .tcard with an empty grid. */
@@ -439,7 +428,6 @@
                 justify-content: flex-start;
                 gap: 12px;
                 padding: 16px;
-                border-radius: 18px;
             }
             .add-tile .thead {
                 font-weight: 600;
@@ -457,7 +445,6 @@
                 height: 28px;
                 padding: 6px;
                 box-sizing: content-box;
-                border-radius: 50%;
                 background: var(--tile);
             }
 
@@ -475,27 +462,25 @@
                 gap: 8px;
                 width: var(--tile-w);
                 padding: 14px 8px 10px;
-                border-radius: 14px;
                 background: var(--tile);
                 border: 1px solid var(--border);
                 color: var(--text);
                 text-decoration: none;
                 transition:
                     background-color 0.15s,
-                    transform 0.15s,
-                    box-shadow 0.15s;
+                    border-color 0.15s;
             }
             .fav > .tile:hover {
-                transform: scale(1.04);
+                background: var(--tile-hover);
+                border-color: var(--spot-tint, var(--accent));
             }
             .fav > .tile:focus-visible {
-                outline: none;
-                box-shadow: var(--shadow);
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
             }
             .fav .ico {
                 width: var(--icon);
                 height: var(--icon);
-                border-radius: 8px;
             }
             .letter {
                 display: grid;
@@ -546,7 +531,6 @@
             .fav .bigfav {
                 width: calc(var(--icon) * 1.25);
                 height: calc(var(--icon) * 1.25);
-                border-radius: 10px;
             }
             .fav .meta {
                 display: flex;
@@ -559,12 +543,11 @@
                 flex: none;
                 width: 16px;
                 height: 16px;
-                border-radius: 4px;
                 font-size: 10px;
             }
 
             /* ---------- Search ----------
-               A glass bar like the tile cards; the engine button on the left
+               A flat bar like the tile cards; the engine button on the left
                toggles between engines (also ⌘G / ⌘Y, see search.js). */
             .search {
                 display: flex;
@@ -573,13 +556,12 @@
                 width: min(100%, 640px);
                 height: 48px;
                 padding: 0 14px 0 6px;
-                border-radius: 16px;
                 background: var(--tile);
                 border: 1px solid var(--border);
-                transition: background-color 0.15s;
+                transition: border-color 0.15s;
             }
             .search:focus-within {
-                background: var(--tile-hover);
+                border-color: var(--accent);
             }
             .search-engine {
                 position: relative;
@@ -591,7 +573,6 @@
                 height: 36px;
                 padding: 0;
                 border: 0;
-                border-radius: 10px;
                 background: transparent;
                 color: var(--text);
                 cursor: pointer;
@@ -658,16 +639,13 @@
                 flex-direction: column;
                 gap: 12px;
                 padding: 16px;
-                border-radius: 18px;
                 background: var(--tile);
                 border: 1px solid var(--border);
 
-                transition:
-                    background-color 0.15s,
-                    transform 0.15s;
+                transition: border-color 0.15s;
             }
             .tcard:hover {
-                transform: scale(1.01);
+                border-color: var(--spot-tint, var(--accent));
             }
             .thead {
                 display: flex;
@@ -684,12 +662,7 @@
                 background: none;
 
                 color: var(--text);
-                font:
-                    600 16px/1.3 system-ui,
-                    -apple-system,
-                    "Segoe UI",
-                    Roboto,
-                    sans-serif;
+                font: 600 15px/1.3 var(--mono);
                 text-align: left;
                 overflow: hidden;
                 text-overflow: ellipsis;
@@ -698,7 +671,6 @@
             .ttitle:focus-visible {
                 outline: 2px solid var(--accent);
                 outline-offset: 2px;
-                border-radius: 4px;
             }
             .tcount {
                 color: var(--muted);
@@ -735,12 +707,9 @@
                 justify-content: center;
                 gap: 6px;
                 padding: 4px;
-                border-radius: 10px;
                 color: var(--text);
                 text-decoration: none;
-                transition:
-                    background-color 0.12s,
-                    transform 0.12s;
+                transition: background-color 0.12s;
             }
             a.cell:hover,
             a.cell:focus-visible,
@@ -750,16 +719,13 @@
             a.cell:focus-visible {
                 box-shadow: inset 0 0 0 2px var(--accent);
             }
-            a.cell:hover .cico,
-            a.cell:hover .cthumb {
-                transform: scale(1.06);
+            a.cell:hover {
+                background: var(--tile-hover);
             }
             .cico {
                 flex: none;
                 width: var(--icon);
                 height: var(--icon);
-                border-radius: 8px;
-                transition: transform 0.12s;
             }
             .clabel {
                 max-width: 100%;
@@ -775,9 +741,7 @@
                 display: grid;
                 place-items: center;
                 overflow: hidden;
-                border-radius: 8px;
                 background: var(--thumb-bg);
-                transition: transform 0.12s;
             }
             .cthumb .cico {
                 width: calc(var(--icon) * 0.9);
@@ -820,10 +784,8 @@
                 display: grid;
                 place-items: center;
                 border: 1px solid var(--border);
-                border-radius: 50%;
                 background: var(--surface);
                 color: var(--muted);
-                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 
                 opacity: 0;
                 transition:
@@ -862,220 +824,22 @@
                 cursor: default;
             }
 
-            /* ---------- Spotlight border ----------
-               A soft glow on the border of every tile/favorite near the pointer.
-               app.js writes --mx/--my (pointer position relative to each element).
-               --spot is the fallback glow color. An element can paint its ring with
-               --spot-fill instead (any image): tile cards get a conic gradient of
-               their shortcuts' favicon colors, so the glow shifts hue as the
-               pointer moves around the card.
-
-               Liquid glass: the ring carries a bright specular core right under
-               the pointer, and ::before lays a lens of glass over the surface
-               (a soft sheen plus refracted light along the inner rim, tinted with
-               --spot-tint), all fading out with the same pointer circle.
-               html[data-glass] (settings) picks the strong or subtle look. */
-            :root {
-                --spot: #008080;
-                --spot-size: 220px;
-                --spot-width: 2px;
-                --glass-size: 200px;
-                --glass-sheen: rgb(255 255 255 / 0.18);
-                --glass-rim: rgb(255 255 255 / 0.7);
-                --glass-core: 48px; /* specular glint on the ring */
-                --glass-core-mid: 0.5;
-                --glass-edge: 1.5px; /* inner rim highlight/shade width */
-                --glass-shade: 0.35;
-                --glass-glow: 20px; /* favicon-tinted inner glow */
-                --glass-tint: 75%;
-            }
-            :root[data-glass="subtle"] {
-                --spot-width: 1.5px;
-                --glass-size: 160px;
-                --glass-sheen: rgb(255 255 255 / 0.1);
-                --glass-rim: rgb(255 255 255 / 0.45);
-                --glass-core: 36px;
-                --glass-core-mid: 0.35;
-                --glass-edge: 1px;
-                --glass-shade: 0.25;
-                --glass-glow: 14px;
-                --glass-tint: 55%;
-            }
-            /* Light theme: frosted glass. The tiles turn translucent and blur the
-               (dark) background behind them, so the white rim has an edge to
-               catch and the lens reads as glass instead of a smudge. A pure white
-               sheen is invisible on a white tile, so the lens takes a hint of the
-               favicon tint; the dark caustic is kept faint so it doesn't look
-               dirty. Set on the elements, not :root, so --spot-tint resolves per
-               tile. */
-            :root[data-theme="light"] :is(.fav > .tile, .tcard, .search) {
-                --glass-sheen: color-mix(
-                    in srgb,
-                    var(--spot-tint, var(--spot)) 16%,
-                    rgb(255 255 255 / 0.6)
-                );
-                --glass-rim: rgb(255 255 255 / 1);
-                --glass-shade: 0.1;
-                backdrop-filter: blur(18px) saturate(1.6);
-                border-color: rgb(255 255 255 / 0.55);
-                box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
-            }
-            /* keep the focus shadow, which the rule above would override */
-            :root[data-theme="light"] .fav > .tile:focus-visible {
-                box-shadow:
-                    inset 0 1px 0 rgb(255 255 255 / 0.8),
-                    var(--shadow);
-            }
-            :root[data-theme="light"][data-glass="subtle"]
-                :is(.fav > .tile, .tcard, .search) {
-                --glass-sheen: color-mix(
-                    in srgb,
-                    var(--spot-tint, var(--spot)) 10%,
-                    rgb(255 255 255 / 0.45)
-                );
-                --glass-shade: 0.06;
-            }
-            @media (prefers-color-scheme: light) {
-                :root[data-theme="auto"] :is(.fav > .tile, .tcard, .search) {
-                    --glass-sheen: color-mix(
-                        in srgb,
-                        var(--spot-tint, var(--spot)) 16%,
-                        rgb(255 255 255 / 0.6)
-                    );
-                    --glass-rim: rgb(255 255 255 / 1);
-                    --glass-shade: 0.1;
-                    backdrop-filter: blur(18px) saturate(1.6);
-                    border-color: rgb(255 255 255 / 0.55);
-                    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
-                }
-                /* keep the focus shadow, which the rule above would override */
-                :root[data-theme="auto"] .fav > .tile:focus-visible {
-                    box-shadow:
-                        inset 0 1px 0 rgb(255 255 255 / 0.8),
-                        var(--shadow);
-                }
-                :root[data-theme="auto"][data-glass="subtle"]
-                    :is(.fav > .tile, .tcard, .search) {
-                    --glass-sheen: color-mix(
-                        in srgb,
-                        var(--spot-tint, var(--spot)) 10%,
-                        rgb(255 255 255 / 0.45)
-                    );
-                    --glass-shade: 0.06;
-                }
-            }
-            .fav > .tile,
-            .tcard,
-            .search,
-            .add-btn {
-                --spot-border: 1px; /* the element's own border width */
-                position: relative;
-                --mx: -9999px;
-                --my: -9999px;
-            }
-            .add-btn {
-                --spot-border: 1px;
-                /* dark-theme glass whatever the theme: it sits on the background */
-                --glass-sheen: rgb(255 255 255 / 0.18);
-                --glass-rim: rgb(255 255 255 / 0.7);
-            }
-            :root[data-glass="subtle"] .add-btn {
-                --glass-sheen: rgb(255 255 255 / 0.1);
-                --glass-rim: rgb(255 255 255 / 0.45);
-            }
-            /* On the white ASCII background the add buttons are dark glass. */
+            /* ---------- Hover border ----------
+               Flat surfaces: hovering a card or favorite paints its border
+               solid in its favicon color (--spot-tint, set by app.js), or the
+               accent when there is none. */
+            /* On the white ASCII background the add buttons are light. */
             :root[data-background="ascii"] .add-btn {
-                --well: rgba(0, 0, 0, 0.04);
-                --add-fill: rgba(255, 255, 255, 0.55);
-                --add-fill-hover: rgba(255, 255, 255, 0.8);
-                --add-rim: rgba(0, 0, 0, 0.12);
-                --glass-sheen: rgb(0 0 0 / 0.05);
-                --glass-rim: rgb(255 255 255 / 0.9);
+                --well: #e6e8ee;
+                --add-fill: #ffffff;
+                --add-fill-hover: #f1f3f8;
+                --add-rim: #c9cedb;
             }
-            .fav > .tile::after,
-            .tcard::after,
-            .search::after,
-            .add-btn::after {
-                content: "";
-                position: absolute;
-                inset: calc(
-                    -1 * var(--spot-border)
-                ); /* sit on top of the border */
-                border-radius: inherit;
-                padding: var(--spot-width);
-                background:
-                    /* specular core: a white-hot glint where the light hits */
-                    radial-gradient(
-                        circle var(--glass-core) at
-                            calc(var(--mx) + var(--spot-border))
-                            calc(var(--my) + var(--spot-border)),
-                        rgb(255 255 255 / 0.95),
-                        rgb(255 255 255 / var(--glass-core-mid)) 45%,
-                        transparent 100%
-                    ),
-                    var(--spot-fill, var(--spot));
-                /* Ring (full box minus content box), intersected with a soft
-                   circle around the pointer. */
-                mask:
-                    radial-gradient(
-                            var(--spot-size) circle at
-                                calc(var(--mx) + var(--spot-border))
-                                calc(var(--my) + var(--spot-border)),
-                            #000,
-                            transparent 70%
-                        )
-                        intersect,
-                    linear-gradient(#000 0 0) content-box exclude,
-                    linear-gradient(#000 0 0);
-                pointer-events: none;
-            }
-            /* Glass lens over the surface near the pointer. */
-            .fav > .tile::before,
-            .tcard::before,
-            .search::before,
-            .add-btn::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                border-radius: inherit;
-                background: radial-gradient(
-                    var(--glass-size) circle at var(--mx) var(--my),
-                    var(--glass-sheen),
-                    transparent 70%
-                );
-                /* Inset shadows, in order: bright refraction along the
-                   top/left edge, a darker caustic along the opposite edge for
-                   depth, then light bleeding through the glass, tinted by the
-                   favicon. */
-                box-shadow:
-                    inset var(--glass-edge) var(--glass-edge) 0 -0.5px
-                        var(--glass-rim),
-                    inset calc(-1 * var(--glass-edge))
-                        calc(-1 * var(--glass-edge)) 1px -0.5px
-                        rgb(0 0 0 / var(--glass-shade)),
-                    inset 0 0 var(--glass-glow) -2px
-                        color-mix(
-                            in srgb,
-                            var(--spot-tint, var(--spot)) var(--glass-tint),
-                            transparent
-                        );
-                mask: radial-gradient(
-                    var(--spot-size) circle at var(--mx) var(--my),
-                    #000,
-                    transparent 70%
-                );
-                pointer-events: none;
-            }
-            /* Preview cards clip their thumbnail; clip at the border edge so the
-               ring (which overhangs the padding box) still shows. */
-            .style-preview .fav > .tile,
-            .add-fav.style-preview {
-                overflow: clip;
-                overflow-clip-margin: border-box;
-            }
-            .is-dragging :is(.fav > .tile, .tcard, .search, .add-btn)::before,
-            .is-dragging :is(.fav > .tile, .tcard, .search, .add-btn)::after {
-                display: none;
+            :root[data-background="ascii"][data-add-style="accent"] .add-btn {
+                --well: color-mix(in srgb, var(--accent) 22%, #fff);
+                --add-fill: color-mix(in srgb, var(--accent) 10%, #fff);
+                --add-fill-hover: color-mix(in srgb, var(--accent) 18%, #fff);
+                --add-rim: var(--accent);
             }
 
             /* ---------- Drag & drop ---------- */
@@ -1094,7 +858,6 @@
                 top: 6px;
                 bottom: 6px;
                 width: 3px;
-                border-radius: 2px;
                 background: var(--accent);
             }
             .fav.drop-before::before {
@@ -1119,7 +882,6 @@
                 flex: none;
                 display: grid;
                 place-items: center;
-                border-radius: 50%;
                 background: transparent;
                 color: var(--muted);
 
@@ -1172,7 +934,6 @@
                 padding: 0;
                 flex-direction: column;
                 border: 1px solid var(--border);
-                border-radius: 16px;
                 background: var(--surface);
                 color: var(--text);
                 box-shadow: var(--shadow);
@@ -1228,7 +989,6 @@
             .sp-card {
                 padding: 14px;
                 border: 1px solid var(--border);
-                border-radius: 12px;
                 background: var(--well);
             }
             .sp-card-head {
@@ -1242,7 +1002,6 @@
                 width: 32px;
                 height: 32px;
                 padding: 7px;
-                border-radius: 9px;
                 background: var(--input-bg);
                 color: var(--accent);
             }
@@ -1286,7 +1045,6 @@
             .switch span {
                 position: absolute;
                 inset: 0;
-                border-radius: 11px;
                 background: var(--input-bg);
                 border: 1px solid var(--border);
                 pointer-events: none;
@@ -1301,7 +1059,6 @@
                 left: 2px;
                 width: 16px;
                 height: 16px;
-                border-radius: 50%;
                 background: var(--muted);
                 transition:
                     translate 0.15s,
@@ -1336,7 +1093,6 @@
                 display: flex;
                 padding: 3px;
                 gap: 2px;
-                border-radius: 9px;
                 background: var(--input-bg);
                 border: 1px solid var(--border);
             }
@@ -1353,7 +1109,6 @@
             .seg span {
                 display: block;
                 padding: 6px 4px;
-                border-radius: 6px;
                 text-align: center;
                 font-size: 12px;
                 color: var(--muted);
@@ -1399,7 +1154,6 @@
             .bg-thumb {
                 display: block;
                 aspect-ratio: 16 / 10;
-                border-radius: 8px;
                 border: 1px solid var(--border);
                 background-color: #07080d;
                 background-position: center;
@@ -1582,7 +1336,6 @@
                 width: min(360px, calc(100vw - 32px));
                 padding: 20px;
                 border: 1px solid var(--border);
-                border-radius: 14px;
                 background: var(--surface);
                 color: var(--text);
                 box-shadow: var(--shadow);
@@ -1607,7 +1360,6 @@
                 margin-top: 4px;
                 padding: 9px 10px;
                 border: 1px solid var(--border);
-                border-radius: 8px;
                 background: var(--input-bg);
                 color: var(--text);
                 font: inherit;
@@ -1633,13 +1385,11 @@
                 width: 36px;
                 height: 36px;
                 border: 1px solid var(--border);
-                border-radius: 8px;
                 background: var(--input-bg);
             }
             .icon-preview > * {
                 width: 24px;
                 height: 24px;
-                border-radius: 6px;
             }
             .icon-preview > .letter {
                 font-size: 12px;
@@ -1661,7 +1411,6 @@
             }
             .btn {
                 padding: 8px 14px;
-                border-radius: 8px;
                 border: 1px solid var(--border);
                 background: transparent;
                 color: var(--text);
@@ -1705,15 +1454,9 @@
                 margin: 0;
                 padding: 6px 8px;
                 border: 1px solid transparent;
-                border-radius: 8px;
                 background: transparent;
                 color: var(--text);
-                font:
-                    600 18px/1.3 system-ui,
-                    -apple-system,
-                    "Segoe UI",
-                    Roboto,
-                    sans-serif;
+                font: 600 16px/1.3 var(--mono);
             }
             #td-title:hover {
                 border-color: var(--border);
@@ -1730,7 +1473,6 @@
                 display: grid;
                 place-items: center;
                 border: 0;
-                border-radius: 8px;
                 background: transparent;
                 color: var(--muted);
             }
@@ -1763,14 +1505,8 @@
                 --text: inherit;
                 --accent: inherit;
                 --well: inherit;
-                --glass-sheen: inherit;
-                --glass-rim: inherit;
                 --add-fill: var(--well);
-                --add-fill-hover: color-mix(
-                    in srgb,
-                    var(--text) 8%,
-                    transparent
-                );
+                --add-fill-hover: var(--tile-hover);
                 --add-rim: var(--border);
             }
             .td-foot {
@@ -1916,24 +1652,6 @@
                                         name="theme"
                                         value="auto"
                                     /><span>Auto</span></label
-                                >
-                            </div>
-                        </fieldset>
-                        <fieldset class="group">
-                            <legend>Glass effect</legend>
-                            <div class="seg">
-                                <label
-                                    ><input
-                                        type="radio"
-                                        name="glass"
-                                        value="strong"
-                                    /><span>Strong</span></label
-                                ><label
-                                    ><input
-                                        type="radio"
-                                        name="glass"
-                                        value="subtle"
-                                    /><span>Subtle</span></label
                                 >
                             </div>
                         </fieldset>

@@ -67,7 +67,6 @@ window.Starp = (() => {
       "ascii-dark",
       "image",
     ],
-    glass: ["strong", "subtle"],
     addStyle: ["ghost", "accent", "rail"],
     favSize: SIZES,
     favStyle: STYLES,
@@ -82,7 +81,6 @@ window.Starp = (() => {
   const DEFAULTS = {
     theme: "dark",
     background: "particles",
-    glass: "strong",
     addStyle: "ghost",
     favSize: "medium",
     favStyle: "label",
@@ -116,7 +114,6 @@ window.Starp = (() => {
     root.dataset.theme = settings.theme;
     // "ascii" is a light scene: CSS swaps the --scene-* / --on-scene* colors.
     root.dataset.background = settings.background;
-    root.dataset.glass = settings.glass;
     root.dataset.addStyle = settings.addStyle;
     root.dataset.favSize = settings.favSize;
     root.dataset.tileSize = settings.tileSize;

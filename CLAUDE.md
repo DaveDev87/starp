@@ -9,7 +9,7 @@ Starp is a Manifest V3 Chrome extension that replaces the new tab page with tile
 ## Developing
 
 - Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json` or `background.js`.
-- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons (Dashboard Icons still load), and there is no sync, favicon-colored spotlight or page preview. Keep every `chrome.*` call in page scripts behind that flag.
+- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons (Dashboard Icons still load), and there is no sync, favicon-colored hover border or page preview. Keep every `chrome.*` call in page scripts behind that flag.
 - `pnpm dev [path]` opens a checkout (default: the current one) in its own throwaway Chrome profile, loaded with example shortcuts from `dev/seed.json`, so worktrees can be tried side by side. `--reset` wipes that profile, `--empty` skips seeding. It loads the extension over the DevTools pipe because branded Chrome ignores `--load-extension`; set `CHROME_PATH` for a non-default binary.
 - Install the tools with `pnpm install`. Run `pnpm check` (lint and format check, warnings fail) before finishing a change; `pnpm fmt` and `pnpm lint:fix` apply fixes.
 - Formatting is oxfmt (`.oxfmtrc.json`): 80 columns, with `newtab.html` indented 4 spaces. Keep CSS comments above a declaration, because comments between comma-separated values get pulled onto the same line.
@@ -23,7 +23,7 @@ All markup and CSS live in `newtab.html`. The scripts are classic (not modules),
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `settings.js`    | Loaded blocking in `<head>` so settings apply before first paint. Owns settings and the storage helpers (`read`, `write`, `sync`, `onSettings`). |
 | `icons.js`       | Generated index of Dashboard Icons (`pnpm icons` runs `dev/icons.mjs`). Do not edit by hand.                                                     |
-| `app.js`         | Tiles and favorites: model, rendering, dialogs, drag and drop, spotlight pointer tracking.                                                       |
+| `app.js`         | Tiles and favorites: model, rendering, dialogs, drag and drop, favicon-colored hover borders.                                                    |
 | `panel.js`       | Settings popover and the optional host permission request.                                                                                       |
 | `backgrounds.js` | Canvas engine and the background scenes.                                                                                                         |
 | `background.js`  | Service worker (unrelated to backgrounds) that captures page previews.                                                                           |
@@ -58,9 +58,9 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 ### Styling
 
 - The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (add buttons, the gear at rest) uses `--on-scene*` colors, not theme tokens; the add buttons also have an ascii override for their fills.
-- Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. This includes the frosted-glass overrides. Edit both.
+- Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. Edit both.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
-- `.fav > .tile`, `.tcard` and `.add-btn` use `::before` for the glass lens and `::after` for the spotlight ring, both driven by `--mx` / `--my` from `app.js` (`SPOT_SEL`).
+- The look is flat and square (after omarchy.org): opaque surfaces, 1px solid borders, no border radius, shadows, blur or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in their favicon color (`--spot-tint`, set by `spotFromItems` in `app.js`), else the accent.
 
 ### Background scenes
 

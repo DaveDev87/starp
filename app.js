@@ -456,7 +456,7 @@
     return li;
   }
 
-  // ---------- Icon colors (tile spotlight) ----------
+  // ---------- Icon colors (hover borders) ----------
   // An icon's dominant color: the average of its opaque pixels, weighted
   // toward saturated ones so grey/white backgrounds don't wash it out.
   // null for monochrome icons, letters or load failures. Read from the base
@@ -511,23 +511,17 @@
     return p;
   }
 
-  // Paint a card's spotlight with its shortcuts' colors (a favorite: its own
-  // favicon; a tile: the visible ones). No usable color keeps the default --spot.
+  // Color a card's hover border with its shortcuts' main favicon color (a
+  // favorite: its own; a tile: the first visible one with a usable color).
+  // None keeps the accent.
   function spotFromItems(card, items) {
     Promise.all(items.map(iconColor)).then((list) => {
-      const colors = [...new Set(list.filter(Boolean))];
-      if (!colors.length) return;
-      card.style.setProperty("--spot-tint", colors[0]);
-      card.style.setProperty(
-        "--spot-fill",
-        colors.length === 1
-          ? colors[0]
-          : `conic-gradient(from 45deg, ${colors.join(", ")}, ${colors[0]})`,
-      );
+      const color = list.find(Boolean);
+      if (color) card.style.setProperty("--spot-tint", color);
     });
   }
 
-  // The add buttons are faint frosted skeletons of what they create, shaped to
+  // The add buttons are flat skeletons of what they create, shaped to
   // match the current style so they sit in the row like the next item; the
   // accent style only recolors them (CSS). The rail style is a bare plus.
   const isRail = (btn) => {
@@ -1051,53 +1045,6 @@
       if (changed) renderAll();
     });
   }
-
-  // ---------- Spotlight border ----------
-  // Feed each tile/favorite the pointer position in its own coordinates; the
-  // CSS ring gradient is centered there, so nearby borders light up together.
-  const SPOT_SEL = ".fav > .tile, .tcard, .search, .add-btn";
-  let spotX = null;
-  let spotY = null;
-  let spotFrame = 0;
-  function paintSpot() {
-    spotFrame = 0;
-    for (const n of document.querySelectorAll(SPOT_SEL)) {
-      if (spotX === null) {
-        n.style.removeProperty("--mx");
-        n.style.removeProperty("--my");
-        continue;
-      }
-      const r = n.getBoundingClientRect();
-      n.style.setProperty("--mx", spotX - r.left + "px");
-      n.style.setProperty("--my", spotY - r.top + "px");
-    }
-  }
-  const queueSpot = () => {
-    if (!spotFrame) spotFrame = requestAnimationFrame(paintSpot);
-  };
-  document.addEventListener(
-    "pointermove",
-    (e) => {
-      if (e.pointerType === "touch") return;
-      spotX = e.clientX;
-      spotY = e.clientY;
-      queueSpot();
-    },
-    { passive: true },
-  );
-  document.documentElement.addEventListener("pointerleave", () => {
-    spotX = spotY = null;
-    queueSpot();
-  });
-  // Elements move under a still pointer when scrolling or re-rendering.
-  document.addEventListener("scroll", queueSpot, {
-    passive: true,
-    capture: true,
-  });
-  new MutationObserver(queueSpot).observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
 
   renderAll();
   loadThumbs();
