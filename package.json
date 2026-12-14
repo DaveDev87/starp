@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "node dev/start.mjs",
+    "icons": "node dev/icons.mjs",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "fmt": "oxfmt",

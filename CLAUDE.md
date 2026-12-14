@@ -9,7 +9,7 @@ Starp is a Manifest V3 Chrome extension that replaces the new tab page with tile
 ## Developing
 
 - Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json` or `background.js`.
-- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons, and there is no sync, favicon-colored spotlight or page preview. Keep every `chrome.*` call in page scripts behind that flag.
+- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons (Dashboard Icons still load), and there is no sync, favicon-colored spotlight or page preview. Keep every `chrome.*` call in page scripts behind that flag.
 - `pnpm dev [path]` opens a checkout (default: the current one) in its own throwaway Chrome profile, loaded with example shortcuts from `dev/seed.json`, so worktrees can be tried side by side. `--reset` wipes that profile, `--empty` skips seeding. It loads the extension over the DevTools pipe because branded Chrome ignores `--load-extension`; set `CHROME_PATH` for a non-default binary.
 - Install the tools with `pnpm install`. Run `pnpm check` (lint and format check, warnings fail) before finishing a change; `pnpm fmt` and `pnpm lint:fix` apply fixes.
 - Formatting is oxfmt (`.oxfmtrc.json`): 80 columns, with `newtab.html` indented 4 spaces. Keep CSS comments above a declaration, because comments between comma-separated values get pulled onto the same line.
@@ -22,6 +22,7 @@ All markup and CSS live in `newtab.html`. The scripts are classic (not modules),
 | File             | Role                                                                                                                                             |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `settings.js`    | Loaded blocking in `<head>` so settings apply before first paint. Owns settings and the storage helpers (`read`, `write`, `sync`, `onSettings`). |
+| `icons.js`       | Generated index of Dashboard Icons (`pnpm icons` runs `dev/icons.mjs`). Do not edit by hand.                                                     |
 | `app.js`         | Tiles and favorites: model, rendering, dialogs, drag and drop, spotlight pointer tracking.                                                       |
 | `panel.js`       | Settings popover and the optional host permission request.                                                                                       |
 | `backgrounds.js` | Canvas engine and the background scenes.                                                                                                         |
@@ -29,7 +30,7 @@ All markup and CSS live in `newtab.html`. The scripts are classic (not modules),
 
 ### Data and storage
 
-Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut[] }[]`) and `settings`; a shortcut is `{ id, title, url }`. Favorites and tiles are separate collections, and nothing is dragged between them.
+Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut[] }[]`) and `settings`; a shortcut is `{ id, title, url, icon? }`, where `icon` is a Dashboard Icons name or `"favicon"`, and is absent when the icon is matched automatically. Favorites and tiles are separate collections, and nothing is dragged between them.
 
 - `localStorage` gives synchronous reads on page load and is mirrored to `chrome.storage.sync`. `Starp.sync` lets the remote value overwrite the local one whenever they differ.
 - Sync write errors are swallowed. Each key is a single sync item (8 KB quota), so an oversized write fails silently and the stale remote value replaces local data on the next load.
@@ -43,6 +44,10 @@ Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut
 Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-renders everything with `replaceChildren`. Listeners are therefore delegated to stable containers and dispatch on `data-action`.
 
 `shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are skeletons shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching skeleton change. The `addStyle` setting picks how they look: `ghost` (default) and `accent` differ only in CSS, while `rail` replaces the skeleton with a bare plus (`.add-rail`).
+
+### Icons
+
+Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashboard-icons`). `iconName` in `app.js` matches the URL's domain against `icons.js` (`mail.google.com` → `google-mail` alias → `gmail`, `google.com/maps` → `google-maps`); `ICON_HOSTS` covers domains that don't spell their icon. A shortcut's `icon`, set in the dialog's Icon field, overrides the match. Files load from jsDelivr pinned to the indexed commit, so they are cached as immutable. The variant follows the theme (the catalog's `-light` icons are for dark tiles), so a theme change re-renders. A variant that fails to load retries the base icon, then the favicon (or a letter). `pnpm icons` re-indexes the latest catalog and moves the pin.
 
 ### Adding a setting
 

@@ -2,7 +2,10 @@
 //
 //   favorites: shortcut[]                        (row 2)
 //   tiles:     { id, title, items: shortcut[] }[] (row 1)
-//   shortcut:  { id, title, url }
+//   shortcut:  { id, title, url, icon? }
+//
+// icon is a Dashboard Icons name, or "favicon" for the site's own icon;
+// without it the icon is matched from the URL.
 //
 // A tile shows its title on top and a grid of directly clickable icons; clicking
 // the tile itself (title, background or "+N") opens the tile view to manage it.
@@ -27,6 +30,9 @@
   const dlgTitle = $("dlg-title");
   const fTitle = $("f-title");
   const fUrl = $("f-url");
+  const fIcon = $("f-icon");
+  const fIconPreview = $("f-icon-preview");
+  const fIconList = $("f-icons");
   const fDelete = $("f-delete");
   const fCancel = $("f-cancel");
   // Tile view
@@ -63,11 +69,11 @@
 
   function cleanShortcuts(v) {
     return Array.isArray(v)
-      ? v.filter(isShortcut).map(({ id, title, url }) => ({
-          id,
-          title: String(title || ""),
-          url,
-        }))
+      ? v.filter(isShortcut).map(({ id, title, url, icon }) => {
+          const f = { id, title: String(title || ""), url };
+          if (typeof icon === "string" && icon) f.icon = icon;
+          return f;
+        })
       : [];
   }
 
@@ -176,7 +182,124 @@
     return u.href;
   }
 
-  function iconEl(f, name, cls) {
+  // ---------- Dashboard Icons ----------
+  // Shortcuts show a Dashboard Icons (dashboardicons.com) icon matched from
+  // their domain, in its variant for the theme's tiles. icons.js indexes the
+  // catalog; files come from jsDelivr at that commit and are cached as
+  // immutable. No match, or a failed load, falls back to the favicon.
+  const dash = (() => {
+    const d = Starp.dashIcons;
+    const files = new Map(); // name -> "svg/name.svg"
+    const colors = new Map(); // name -> [on dark tiles, on light tiles]
+    const aliases = new Map();
+    for (const f of d.files.split(" ")) {
+      const m = /\.(webp|png)$/.exec(f);
+      if (m) files.set(f.slice(0, m.index), `${m[1]}/${f}`);
+      else files.set(f, `svg/${f}.svg`);
+    }
+    for (const e of d.colors.split(" ")) {
+      const [n, v] = e.split("=");
+      colors.set(n, v.split(","));
+    }
+    for (const e of d.aliases.split(" ")) {
+      const [a, n] = e.split("=");
+      aliases.set(a, n);
+    }
+    return {
+      cdn: `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@${d.rev}/`,
+      files,
+      colors,
+      aliases,
+    };
+  })();
+
+  // Sites whose domain doesn't spell their icon's name.
+  const ICON_HOSTS = {
+    "news.ycombinator.com": "hacker-news",
+    "outlook.live.com": "microsoft-outlook",
+    "outlook.office.com": "microsoft-outlook",
+    "outlook.office365.com": "microsoft-outlook",
+    "onedrive.live.com": "microsoft-onedrive",
+    "office.com": "microsoft-office",
+    "trello.com": "atlassian-trello",
+  };
+
+  const iconNames = new Map(); // host + first path segment -> name | null
+  function iconName(pageUrl) {
+    let u;
+    try {
+      u = new URL(pageUrl);
+    } catch {
+      return null;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    const host = u.hostname.replace(/^www\./, "");
+    const seg = u.pathname.split("/")[1].toLowerCase();
+    const key = host + "/" + seg;
+    if (iconNames.has(key)) return iconNames.get(key);
+
+    let name = null;
+    // IP addresses and localhost name nothing.
+    if (!/^[\d.]+$|^\[|^localhost$/.test(host)) {
+      const labels = host.split(".");
+      if (labels.length > 1) labels.pop(); // TLD
+      // Second-level suffixes such as co.uk or com.au.
+      if (
+        labels.length > 1 &&
+        /^(co|com|org|net|gov|ac|edu)$/.test(labels.at(-1))
+      )
+        labels.pop();
+      const site = labels.pop();
+      // mail.google.com -> google-mail, google.com/maps -> google-maps, ...
+      const cands = [ICON_HOSTS[host], host.replaceAll(".", "-")];
+      for (const sub of labels.toReversed())
+        cands.push(`${site}-${sub}`, `${sub}-${site}`);
+      if (/^[a-z0-9-]+$/.test(seg)) cands.push(`${site}-${seg}`);
+      cands.push(site);
+      for (const c of cands) {
+        if (!c) continue;
+        name = dash.files.has(c) ? c : (dash.aliases.get(c) ?? null);
+        if (name) break;
+      }
+    }
+    iconNames.set(key, name);
+    return name;
+  }
+
+  // A typed icon name or alias as its catalog name, else null.
+  const FAVICON = "favicon";
+  function resolveIcon(v) {
+    const n = v
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    return dash.files.has(n) ? n : (dash.aliases.get(n) ?? null);
+  }
+
+  // The catalog icon a shortcut shows, or null for its favicon. A chosen
+  // icon missing from the catalog (after re-indexing) falls back to matching.
+  function shortcutIcon(f) {
+    if (f.icon === FAVICON) return null;
+    return (f.icon && resolveIcon(f.icon)) || iconName(f.url);
+  }
+
+  const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+  const darkTiles = () =>
+    Starp.settings.theme === "dark" ||
+    (Starp.settings.theme === "auto" && darkScheme.matches);
+
+  // Dashboard Icon URLs for a shortcut, best first: the theme's variant, then
+  // the base icon (some catalog variants are broken). Empty with no match.
+  function dashUrls(f) {
+    const name = shortcutIcon(f);
+    if (!name) return [];
+    const v = dash.colors.get(name);
+    const file = v ? v[darkTiles() ? 0 : 1] : name;
+    const urls = [file, name].map((n) => dash.cdn + dash.files.get(n));
+    return urls[0] === urls[1] ? [urls[0]] : urls;
+  }
+
+  function fallbackIconEl(f, name, cls) {
     if (hasChrome) {
       const img = el("img", cls);
       img.src = faviconUrl(f.url);
@@ -188,6 +311,24 @@
     const letter = el("span", cls + " letter");
     letter.textContent = name.charAt(0).toUpperCase();
     return letter;
+  }
+
+  function iconEl(f, name, cls) {
+    const urls = dashUrls(f);
+    if (!urls.length) return fallbackIconEl(f, name, cls);
+    const img = el("img", cls + " dash");
+    // Same CORS mode as iconColor's copy, so both share one cached response.
+    img.crossOrigin = "anonymous";
+    img.src = urls[0];
+    img.alt = "";
+    img.decoding = "async";
+    img.draggable = false;
+    let next = 1;
+    img.onerror = () => {
+      if (next < urls.length) img.src = urls[next++];
+      else img.replaceWith(fallbackIconEl(f, name, cls));
+    };
+    return img;
   }
 
   function shotEl(src) {
@@ -315,17 +456,21 @@
     return li;
   }
 
-  // ---------- Favicon colors (tile spotlight) ----------
-  // A favicon's dominant color: the average of its opaque pixels, weighted
+  // ---------- Icon colors (tile spotlight) ----------
+  // An icon's dominant color: the average of its opaque pixels, weighted
   // toward saturated ones so grey/white backgrounds don't wash it out.
-  // null for monochrome icons, letters or load failures.
-  const iconColors = new Map(); // url -> Promise<string|null>
-  function iconColor(url) {
-    if (!hasChrome) return Promise.resolve(null);
-    let p = iconColors.get(url);
+  // null for monochrome icons, letters or load failures. Read from the base
+  // Dashboard Icon (variants only swap greys), else the favicon.
+  const iconColors = new Map(); // icon src -> Promise<string|null>
+  function iconColor(f) {
+    const src = dashUrls(f).at(-1) ?? (hasChrome ? faviconUrl(f.url) : null);
+    if (!src) return Promise.resolve(null);
+    let p = iconColors.get(src);
     if (p) return p;
     p = new Promise((resolve) => {
       const img = new Image();
+      // jsDelivr allows CORS, so the canvas stays readable.
+      img.crossOrigin = "anonymous";
       img.onload = () => {
         try {
           const N = 16;
@@ -360,16 +505,16 @@
         }
       };
       img.onerror = () => resolve(null);
-      img.src = faviconUrl(url);
+      img.src = src;
     });
-    iconColors.set(url, p);
+    iconColors.set(src, p);
     return p;
   }
 
   // Paint a card's spotlight with its shortcuts' colors (a favorite: its own
   // favicon; a tile: the visible ones). No usable color keeps the default --spot.
   function spotFromItems(card, items) {
-    Promise.all(items.map((f) => iconColor(f.url))).then((list) => {
+    Promise.all(items.map(iconColor)).then((list) => {
       const colors = [...new Set(list.filter(Boolean))];
       if (!colors.length) return;
       card.style.setProperty("--spot-tint", colors[0]);
@@ -719,12 +864,54 @@
     fTitle.value = item ? item.title : "";
     fUrl.value = item ? item.url : "";
     fUrl.setCustomValidity("");
+    fIcon.value = item?.icon ?? "";
+    fIcon.setCustomValidity("");
+    // Suggestions for the icon field, built on first use.
+    if (!fIconList.childElementCount)
+      fIconList.append(
+        ...[FAVICON, ...dash.files.keys()].map((n) => {
+          const o = document.createElement("option");
+          o.value = n;
+          return o;
+        }),
+      );
+    updateIconField();
     fDelete.hidden = !item;
     dlg.showModal();
     (item ? fTitle : fUrl).focus();
   }
 
-  fUrl.addEventListener("input", () => fUrl.setCustomValidity(""));
+  // The icon field's value as stored: "" (automatic), "favicon" or a catalog
+  // name; null when it names no icon.
+  function iconInput() {
+    const v = fIcon.value.trim();
+    if (!v) return "";
+    return v.toLowerCase() === FAVICON ? FAVICON : resolveIcon(v);
+  }
+
+  // Show the automatic match as the placeholder and preview the icon the
+  // shortcut will get.
+  function updateIconField() {
+    const url = normalizeUrl(fUrl.value);
+    const auto = url && iconName(url);
+    fIcon.placeholder = auto ? `Automatic: ${auto}` : "Automatic: site icon";
+    if (!url) {
+      fIconPreview.replaceChildren();
+      return;
+    }
+    const icon = iconInput() || undefined;
+    const name = fTitle.value.trim() || hostOf(url);
+    fIconPreview.replaceChildren(iconEl({ url, icon }, name, "pico"));
+  }
+
+  fUrl.addEventListener("input", () => {
+    fUrl.setCustomValidity("");
+    updateIconField();
+  });
+  fIcon.addEventListener("input", () => {
+    fIcon.setCustomValidity("");
+    updateIconField();
+  });
 
   form.addEventListener("submit", (e) => {
     const url = normalizeUrl(fUrl.value);
@@ -734,6 +921,13 @@
       fUrl.reportValidity();
       return;
     }
+    const icon = iconInput();
+    if (icon === null) {
+      e.preventDefault();
+      fIcon.setCustomValidity("No icon by that name on dashboardicons.com");
+      fIcon.reportValidity();
+      return;
+    }
     const title = fTitle.value.trim();
     if (editing.id) {
       const l = findShortcut(editing.id);
@@ -741,9 +935,11 @@
       if (l.item.url !== url) dropThumb(l.item.id);
       l.item.title = title;
       l.item.url = url;
+      if (icon) l.item.icon = icon;
+      else delete l.item.icon;
       commit(l.tile ? "tiles" : "favs");
     } else {
-      const item = { id: uuid(), title, url };
+      const item = { id: uuid(), title, url, ...(icon ? { icon } : {}) };
       const tile = editing.tileId && findTile(editing.tileId)?.item;
       if (editing.newTile) {
         const t = { id: uuid(), title: "New tile", items: [item] };
@@ -828,11 +1024,16 @@
       s.favStyle !== prev.favStyle ||
       s.tileStyle !== prev.tileStyle ||
       s.tileGrid !== prev.tileGrid ||
-      s.addStyle !== prev.addStyle
+      s.addStyle !== prev.addStyle ||
+      s.theme !== prev.theme
     ) {
       renderAll();
       loadThumbs();
     }
+  });
+  // Icons have variants for light and dark tiles.
+  darkScheme.addEventListener("change", () => {
+    if (Starp.settings.theme === "auto") renderAll();
   });
 
   if (hasChrome) {

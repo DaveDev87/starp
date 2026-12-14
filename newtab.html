@@ -1617,6 +1617,40 @@
                 outline: none;
                 border-color: var(--accent);
             }
+            .icon-field {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 4px;
+            }
+            .icon-field input {
+                margin-top: 0;
+            }
+            .icon-preview {
+                flex: none;
+                display: grid;
+                place-items: center;
+                width: 36px;
+                height: 36px;
+                border: 1px solid var(--border);
+                border-radius: 8px;
+                background: var(--input-bg);
+            }
+            .icon-preview > * {
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+            }
+            .icon-preview > .letter {
+                font-size: 12px;
+            }
+            dialog .hint {
+                display: block;
+                margin-top: 4px;
+            }
+            dialog .hint a {
+                color: inherit;
+            }
             .actions {
                 display: flex;
                 gap: 8px;
@@ -2345,6 +2379,29 @@
                         placeholder="example.com"
                     />
                 </label>
+                <label
+                    >Icon
+                    <span class="icon-field">
+                        <span id="f-icon-preview" class="icon-preview"></span>
+                        <input
+                            id="f-icon"
+                            name="icon"
+                            list="f-icons"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                    </span>
+                    <span class="hint"
+                        >A name from
+                        <a
+                            href="https://dashboardicons.com/icons"
+                            target="_blank"
+                            rel="noopener"
+                            >dashboardicons.com</a
+                        >, or “favicon” for the site’s own icon.</span
+                    >
+                </label>
+                <datalist id="f-icons"></datalist>
                 <div class="actions">
                     <button
                         type="button"
@@ -2412,6 +2469,7 @@
         </dialog>
 
         <script src="search.js"></script>
+        <script src="icons.js"></script>
         <script src="app.js"></script>
         <script src="panel.js"></script>
         <script src="backgrounds.js"></script>
