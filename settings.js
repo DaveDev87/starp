@@ -64,6 +64,7 @@ window.Starp = (() => {
       "circuit",
       "waves",
       "ascii",
+      "ascii-dark",
       "image",
     ],
     glass: ["strong", "subtle"],

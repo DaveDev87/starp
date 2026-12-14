@@ -1803,21 +1803,25 @@
   }
 
   // ---------------------------------------------------------------------------
-  // ASCII: the one light scene. A monospace grid on white whose glyphs follow
+  // ASCII: a monospace grid on white (the one light scene) or, as "ascii-dark",
+  // on the usual dark backdrop. Its glyphs follow
   // a slowly flowing field; the field drifts between three patterns (plasma,
   // rings, warped bands), so the art keeps reshaping itself. Each row is one
   // fillText per gray tone, so a frame is a few hundred draw calls at most.
   // ---------------------------------------------------------------------------
-  function Ascii() {
+  function Ascii(dark = false) {
     const RAMP = " .,:;-=+*o#%@";
     const LAST = RAMP.length - 1;
     const FONT_PX = 16;
     const LINE = 19;
-    const TONES = [
-      "rgba(0, 0, 0, 0.13)",
-      "rgba(0, 0, 0, 0.22)",
-      "rgba(0, 0, 0, 0.32)",
-    ];
+    // Denser glyphs stand out more: darker on white, lighter on dark.
+    const TONES = dark
+      ? [
+          "rgba(210, 214, 226, 0.14)",
+          "rgba(210, 214, 226, 0.24)",
+          "rgba(210, 214, 226, 0.36)",
+        ]
+      : ["rgba(0, 0, 0, 0.13)", "rgba(0, 0, 0, 0.22)", "rgba(0, 0, 0, 0.32)"];
     const NT = TONES.length;
     const SPACE = 32;
     const FONT = `${FONT_PX}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
@@ -1873,7 +1877,7 @@
       },
 
       draw(t) {
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = dark ? theme.bg : "#ffffff";
         ctx.fillRect(0, 0, w, h);
 
         // Pattern weights: each fades in and out over a ~40 s cycle.
@@ -1918,7 +1922,7 @@
           }
         }
 
-        // Denser glyphs are drawn darker: each tone takes a third of the ramp.
+        // Each tone takes a third of the ramp.
         ctx.font = FONT;
         ctx.textBaseline = "top";
         for (let tone = 0; tone < NT; tone++) {
@@ -1970,6 +1974,7 @@
     circuit: Circuit,
     waves: Waves,
     ascii: Ascii,
+    "ascii-dark": () => Ascii(true),
     plain: Plain,
   };
 

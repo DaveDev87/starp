@@ -1546,6 +1546,10 @@
                 background-color: #fff;
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='7' fill='%23000'><text x='2' y='9' fill-opacity='.25'>.:-=+*=-:..:-=</text><text x='2' y='18' fill-opacity='.4'>:=*%23%25%23*+=-:-=+*</text><text x='2' y='27' fill-opacity='.6'>=*%23%25@%25%23*=:.:=*%23</text><text x='2' y='36' fill-opacity='.4'>:=+*%23%25%23*+=-::-=+</text><text x='2' y='45' fill-opacity='.25'>.:-=+**+=-:..:-=+</text></g></svg>");
             }
+            .bg-thumb[data-scene="ascii-dark"] {
+                background-color: #07080d;
+                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='7' fill='%23d2d6e2'><text x='2' y='9' fill-opacity='.25'>.:-=+*=-:..:-=</text><text x='2' y='18' fill-opacity='.4'>:=*%23%25%23*+=-:-=+*</text><text x='2' y='27' fill-opacity='.6'>=*%23%25@%25%23*=:.:=*%23</text><text x='2' y='36' fill-opacity='.4'>:=+*%23%25%23*+=-::-=+</text><text x='2' y='45' fill-opacity='.25'>.:-=+**+=-:..:-=+</text></g></svg>");
+            }
             .bg-thumb[data-scene="image"] {
                 background-color: var(--input-bg);
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='16' rx='2.5'/><path d='m3 16 5-5 4 4 3-3 6 6'/><circle cx='15.5' cy='8.5' r='1.5'/></svg>");
@@ -2009,6 +2013,17 @@
                                 value="ascii"
                             /><span class="bg-thumb" data-scene="ascii"></span
                             ><span class="bg-name">ASCII</span></label
+                        >
+                        <label class="bg-opt"
+                            ><input
+                                type="radio"
+                                name="background"
+                                value="ascii-dark"
+                            /><span
+                                class="bg-thumb"
+                                data-scene="ascii-dark"
+                            ></span
+                            ><span class="bg-name">ASCII Dark</span></label
                         >
                         <label class="bg-opt"
                             ><input
