@@ -916,8 +916,9 @@
                 height: 20px;
             }
             /* ---------- Settings panel ----------
-               A side sheet that fills the window's height. Each section is a
-               card; Search, Tiles and Favorites have a switch that shows or
+               A sheet docked to the right edge (or the bottom, see panelDock
+               below), sliding in. Each
+               section runs full width under a rule; Search, Tiles and Favorites have a switch that shows or
                hides that section of the page (data-show-* from settings.js). */
             :root[data-show-search="off"] #search,
             :root[data-show-tiles="off"] #tiles-row,
@@ -926,23 +927,22 @@
             }
             #settings {
                 position: fixed;
-                inset: 16px 16px 16px auto;
+                inset: 0 0 0 auto;
                 margin: 0;
-                width: min(380px, calc(100vw - 32px));
+                width: min(380px, 100vw);
                 height: auto;
                 max-height: none;
                 padding: 0;
                 flex-direction: column;
-                border: 1px solid var(--border);
+                border: 0;
+                border-left: 1px solid var(--border);
                 background: var(--surface);
                 color: var(--text);
-                box-shadow: var(--shadow);
                 /* Monochrome accent: white on dark themes, black on light. */
                 --accent: var(--text);
                 --on-accent: var(--surface);
                 transition:
                     translate 0.2s ease,
-                    opacity 0.2s ease,
                     overlay 0.2s allow-discrete,
                     display 0.2s allow-discrete;
             }
@@ -950,19 +950,47 @@
                 display: flex;
             }
             #settings:not(:popover-open) {
-                translate: 24px 0;
-                opacity: 0;
+                translate: 100% 0;
             }
             @starting-style {
                 #settings:popover-open {
-                    translate: 24px 0;
-                    opacity: 0;
+                    translate: 100% 0;
                 }
             }
             @media (prefers-reduced-motion: reduce) {
                 #settings {
                     transition: none;
                 }
+            }
+            /* panelDock "bottom": a full-width sheet sliding up from the
+               bottom edge, its sections side by side as equal grid columns
+               that wrap onto more rows on narrow windows. */
+            :root[data-panel-dock="bottom"] #settings {
+                inset: auto 0 0 0;
+                width: 100%;
+                max-width: none;
+                max-height: min(72vh, 640px);
+                border-left: 0;
+                border-top: 1px solid var(--border);
+            }
+            :root[data-panel-dock="bottom"] #settings:not(:popover-open) {
+                translate: 0 100%;
+            }
+            @starting-style {
+                :root[data-panel-dock="bottom"] #settings:popover-open {
+                    translate: 0 100%;
+                }
+            }
+            :root[data-panel-dock="bottom"] .sp-body {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+                align-content: start;
+            }
+            :root[data-panel-dock="bottom"] .sp-card {
+                border-right: 1px solid var(--border);
+            }
+            :root[data-panel-dock="bottom"] .sp-body > .hint {
+                grid-column: 1 / -1;
             }
             .sp-head {
                 display: flex;
@@ -981,15 +1009,16 @@
                 min-height: 0;
                 overflow-y: auto;
                 overscroll-behavior: contain;
-                padding: 14px;
                 display: flex;
                 flex-direction: column;
-                gap: 12px;
             }
+            /* Sections run full width, divided by rules. */
             .sp-card {
-                padding: 14px;
-                border: 1px solid var(--border);
-                background: var(--well);
+                padding: 18px 20px 20px;
+                border-bottom: 1px solid var(--border);
+            }
+            .sp-body > .hint {
+                padding: 14px 20px;
             }
             .sp-card-head {
                 display: flex;
@@ -1652,6 +1681,24 @@
                                         name="theme"
                                         value="auto"
                                     /><span>Auto</span></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset class="group">
+                            <legend>Settings menu</legend>
+                            <div class="seg">
+                                <label
+                                    ><input
+                                        type="radio"
+                                        name="panelDock"
+                                        value="right"
+                                    /><span>Right</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="panelDock"
+                                        value="bottom"
+                                    /><span>Bottom</span></label
                                 >
                             </div>
                         </fieldset>

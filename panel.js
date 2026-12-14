@@ -1,4 +1,4 @@
-// Settings panel: a full-height side sheet. Radios set a setting to their
+// Settings panel: a sheet docked to the right or bottom edge (panelDock). Radios set a setting to their
 // value; checkboxes are section switches that set theirs to "on" / "off".
 (() => {
   "use strict";

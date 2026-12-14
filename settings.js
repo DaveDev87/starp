@@ -68,6 +68,7 @@ window.Starp = (() => {
       "image",
     ],
     addStyle: ["ghost", "accent", "rail"],
+    panelDock: ["right", "bottom"],
     favSize: SIZES,
     favStyle: STYLES,
     tileSize: SIZES,
@@ -82,6 +83,7 @@ window.Starp = (() => {
     theme: "dark",
     background: "particles",
     addStyle: "ghost",
+    panelDock: "right",
     favSize: "medium",
     favStyle: "label",
     tileSize: "medium",
@@ -115,6 +117,7 @@ window.Starp = (() => {
     // "ascii" is a light scene: CSS swaps the --scene-* / --on-scene* colors.
     root.dataset.background = settings.background;
     root.dataset.addStyle = settings.addStyle;
+    root.dataset.panelDock = settings.panelDock;
     root.dataset.favSize = settings.favSize;
     root.dataset.tileSize = settings.tileSize;
     root.dataset.tileStyle = settings.tileStyle;
