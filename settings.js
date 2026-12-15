@@ -69,6 +69,7 @@ window.Starp = (() => {
       "donuts",
       "fishes",
       "bigfish",
+      "voxel",
       "image",
     ],
     addStyle: ["ghost", "accent", "rail"],

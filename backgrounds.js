@@ -2802,6 +2802,342 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Voxel: a blocky night landscape seen from the side. Grass, dirt and stone
+  // blocks with ore, trees and pools scroll slowly past dim hills, under a
+  // square moon and drifting block clouds. Terrain and hills are drawn into
+  // offscreen strips a screen and a bit wide, so a frame is a few drawImage
+  // calls; a strip is rebuilt only when the view scrolls past its end.
+  // ---------------------------------------------------------------------------
+  function Voxel() {
+    const B = 16; // block side, CSS px
+    const TP = 4; // texture pixels per block side
+    const HB = 8; // hill block side: smaller reads as farther away
+    const CB = 8; // cloud cell side
+    const EXTRA = 48; // spare columns in each strip
+    const SPEED = 7; // terrain scroll, px per second
+    const HILL = 0.4; // hill scroll relative to the terrain
+    const CLOUD = 11; // cloud drift, px per second
+    const SHADOWS = 7; // depth shading steps below the surface
+    const seed = (Math.random() * 1e6) | 0;
+
+    // Integer hash of two ints to [0, 1), and smooth 1D value noise, -1..1.
+    const rnd = (a, b) => {
+      let x = Math.imul(a ^ seed, 374761393) + Math.imul(b, 668265263);
+      x = Math.imul(x ^ (x >>> 13), 1274126177);
+      return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+    };
+    const noise = (x, k) => {
+      const i = Math.floor(x);
+      const f = x - i;
+      const a = rnd(i, k);
+      return (a + (rnd(i + 1, k) - a) * f * f * (3 - 2 * f)) * 2 - 1;
+    };
+    const canvasOf = (cw, ch) => {
+      const c = document.createElement("canvas");
+      c.width = cw;
+      c.height = ch;
+      return c;
+    };
+
+    // Block textures: TP x TP pixels, a few variants per kind, drawn scaled
+    // up with smoothing off.
+    const [GRASS, DIRT, STONE, COAL, ORE, GEM, LOG, LEAVES] = [
+      0, 1, 2, 3, 4, 5, 6, 7,
+    ];
+    const KINDS = 8;
+    const VARIANTS = 3;
+    const PAL = {
+      grass: ["#3d6b2a", "#477a31", "#335c24"],
+      dirt: ["#5b3f29", "#4e3522", "#674a30"],
+      stone: ["#4b4e56", "#41444b", "#565a62"],
+      log: ["#4c3620", "#3d2b19", "#5a412a"],
+      leaves: ["#2d5b28", "#254c21", "#356b2f", "#18321a"],
+    };
+    const SPECK = { [COAL]: "#17181c", [ORE]: "#c08f5e", [GEM]: "#62d6d2" };
+    const pick = (pal, r) => pal[(r * pal.length) | 0];
+    const tiles = [];
+    for (let id = 0; id < KINDS; id++)
+      for (let v = 0; v < VARIANTS; v++) {
+        const c = canvasOf(TP, TP);
+        const g = c.getContext("2d");
+        const k = id * 101 + v * 7;
+        for (let y = 0; y < TP; y++)
+          for (let x = 0; x < TP; x++) {
+            const p = y * TP + x;
+            const r = rnd(k, p);
+            const r2 = rnd(k, p + 50);
+            let col;
+            if (id === GRASS)
+              col =
+                y === 0 || (y === 1 && r < 0.5)
+                  ? pick(PAL.grass, r2)
+                  : pick(PAL.dirt, r2);
+            else if (id === DIRT) col = pick(PAL.dirt, r2);
+            else if (id === LOG) col = PAL.log[(x % 2) + (r < 0.25 ? 1 : 0)];
+            else if (id === LEAVES) col = pick(PAL.leaves, r2);
+            else
+              col = id !== STONE && r < 0.3 ? SPECK[id] : pick(PAL.stone, r2);
+            g.fillStyle = col;
+            g.fillRect(x, y, 1, 1);
+          }
+        tiles.push(c);
+      }
+
+    // The moon and its halo, pre-rendered.
+    const MOON = 48;
+    const HALO = 28;
+    const moon = canvasOf(MOON + HALO * 2, MOON + HALO * 2);
+    {
+      const g = moon.getContext("2d");
+      g.fillStyle = "rgba(220, 226, 200, 0.018)";
+      g.fillRect(0, 0, moon.width, moon.height);
+      g.fillStyle = "rgba(220, 226, 200, 0.03)";
+      g.fillRect(HALO / 2, HALO / 2, MOON + HALO, MOON + HALO);
+      g.fillStyle = "#d8dbc6";
+      g.fillRect(HALO, HALO, MOON, MOON);
+      g.fillStyle = "#b6b9a4";
+      const cell = MOON / 8;
+      for (const [cx, cy] of [
+        [2, 1],
+        [5, 2],
+        [1, 4],
+        [4, 5],
+        [5, 5],
+        [6, 4],
+        [2, 6],
+      ])
+        g.fillRect(HALO + cx * cell, HALO + cy * cell, cell, cell);
+    }
+
+    let w = 0,
+      h = 0,
+      snap = 1, // device pixels per CSS pixel, for crisp scroll offsets
+      cols = 0, // terrain columns on screen
+      hcols = 0, // hill columns on screen
+      base = 0, // terrain surface level, blocks above the bottom
+      amp = 0, // terrain surface swing, blocks
+      sea = 0, // water level, blocks
+      hbase = 0, // hill level, hill blocks
+      tcv, // terrain strip
+      tg,
+      t0 = 0, // first world column in the terrain strip
+      hcv, // hill strip
+      hg,
+      h0 = 0, // first world column in the hill strip
+      sky,
+      mx = 0,
+      my = 0,
+      starX,
+      starY,
+      starP,
+      starR,
+      clouds = [],
+      cloudX,
+      cloudY;
+    const shadow = makeBuckets(SHADOWS);
+    const starB = makeBuckets(3);
+    const origin = ((rnd(1, 1) * 4096) | 0) * B; // where in the world we begin
+
+    const surface = (c) =>
+      Math.round(
+        base + amp * (noise(c / 18, 1) * 0.75 + noise(c / 6, 2) * 0.25),
+      );
+
+    function block(g, id, c, r, x, y) {
+      const v = (rnd(c, r + 2000) * VARIANTS) | 0;
+      g.drawImage(tiles[id * VARIANTS + v], x, y, B, B);
+    }
+
+    function buildTerrain(c0) {
+      t0 = c0;
+      const H = tcv.height;
+      const n = tcv.width / B;
+      const g = tg;
+      g.clearRect(0, 0, tcv.width, H);
+      g.imageSmoothingEnabled = false;
+      clearBuckets(shadow);
+      for (let i = 0; i < n; i++) {
+        const c = c0 + i;
+        const x = i * B;
+        const s = surface(c);
+        const dirt = 3 + ((rnd(c, 3) * 2) | 0);
+        for (let r = 0; r < s; r++) {
+          const d = s - 1 - r; // depth below the surface block
+          const y = H - (r + 1) * B;
+          let id = STONE;
+          if (d === 0) id = s < sea ? DIRT : GRASS;
+          else if (d < dirt) id = DIRT;
+          else {
+            const p = rnd(c, r + 1000);
+            if (p < 0.05) id = COAL;
+            else if (p < 0.075) id = ORE;
+            else if (d > 5 && p < 0.088) id = GEM;
+          }
+          block(g, id, c, r, x, y);
+          if (d > 0) shadow[Math.min(SHADOWS, d) - 1].push(x, y);
+        }
+        if (s < sea) {
+          g.fillStyle = "rgba(40, 80, 160, 0.6)";
+          g.fillRect(x, H - sea * B, B, (sea - s) * B);
+          g.fillStyle = "rgba(110, 160, 230, 0.5)";
+          g.fillRect(x, H - sea * B, B, B / TP);
+        }
+      }
+      // Deeper blocks get darker.
+      for (let k = 0; k < SHADOWS; k++) {
+        const b = shadow[k];
+        if (!b.length) continue;
+        g.beginPath();
+        for (let j = 0; j < b.length; j += 2) g.rect(b[j], b[j + 1], B, B);
+        g.fillStyle = `rgba(0, 0, 0, ${(k + 1) * 0.1})`;
+        g.fill();
+      }
+      // Trees: at most one per 7 columns, so they never stand in a clump.
+      const last = Math.floor((c0 + n + 3) / 7);
+      for (let k = Math.floor((c0 - 3) / 7); k <= last; k++) {
+        if (rnd(k, 7) > 0.5) continue;
+        const c = k * 7 + 1 + ((rnd(k, 8) * 5) | 0);
+        const s = surface(c);
+        if (s <= sea) continue;
+        const top = s + 3 + ((rnd(k, 9) * 2) | 0); // first row above the trunk
+        const x = (c - c0) * B;
+        for (let r = s; r < top; r++) block(g, LOG, c, r, x, H - (r + 1) * B);
+        for (let r = top - 2; r <= top + 1; r++) {
+          const reach = r < top ? 2 : 1;
+          for (let dx = -reach; dx <= reach; dx++) {
+            if (dx === 0 && r < top) continue; // trunk shows through
+            if (r > top && dx !== 0 && rnd(c + dx, r) < 0.5) continue;
+            if (Math.abs(dx) === 2 && rnd(c + dx, r + 50) < 0.35) continue;
+            block(g, LEAVES, c + dx, r, x + dx * B, H - (r + 1) * B);
+          }
+        }
+      }
+    }
+
+    function buildHills(c0) {
+      h0 = c0;
+      const H = hcv.height;
+      const n = hcv.width / HB;
+      const g = hg;
+      g.clearRect(0, 0, hcv.width, H);
+      for (let i = 0; i < n; i++) {
+        const c = c0 + i;
+        const hh = Math.round(
+          hbase + 8 * (noise(c / 30, 3) * 0.7 + noise(c / 9, 4) * 0.3),
+        );
+        g.fillStyle = "#0a0e1a";
+        g.fillRect(i * HB, H - hh * HB, HB, hh * HB);
+        g.fillStyle = "#18213a";
+        g.fillRect(i * HB, H - hh * HB, HB, HB);
+      }
+    }
+
+    function makeCloud(k) {
+      const n = 5 + ((rnd(k, 20) * 7) | 0); // cells wide
+      const c = canvasOf(n * CB, 3 * CB);
+      const g = c.getContext("2d");
+      const a = 1 + ((rnd(k, 21) * 2) | 0);
+      const b = 1 + ((rnd(k, 22) * 2) | 0);
+      const t = a + ((rnd(k, 23) * 2) | 0);
+      g.fillStyle = "rgba(190, 200, 230, 0.08)";
+      g.fillRect(0, 2 * CB, n * CB, CB);
+      g.fillStyle = "rgba(190, 200, 230, 0.11)";
+      g.fillRect(a * CB, CB, (n - a - b) * CB, CB);
+      g.fillRect(t * CB, 0, Math.max(1, n - t - b - 1) * CB, CB);
+      return c;
+    }
+
+    return {
+      fps: 24,
+
+      resize(W, H, dpr) {
+        w = W;
+        h = H;
+        snap = dpr;
+        cols = Math.ceil(w / B) + 1;
+        hcols = Math.ceil(w / HB) + 1;
+        base = Math.max(6, Math.round((h * 0.17) / B));
+        amp = Math.max(2, Math.round(base * 0.35));
+        sea = Math.round(base - amp * 0.4);
+        hbase = (base + amp) * 2 + 4;
+        tcv = canvasOf((cols + EXTRA) * B, (base + amp + 8) * B);
+        tg = tcv.getContext("2d");
+        t0 = -Infinity;
+        hcv = canvasOf((hcols + EXTRA) * HB, (hbase + 9) * HB);
+        hg = hcv.getContext("2d");
+        h0 = -Infinity;
+
+        sky = ctx.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, theme.bg);
+        sky.addColorStop(1, "#111a33");
+        mx = Math.round(w * 0.8 - moon.width / 2);
+        my = Math.round(h * 0.1);
+
+        const ns = Math.min(140, ((w * h * 0.5) / 9000) | 0);
+        starX = new Float32Array(ns);
+        starY = new Float32Array(ns);
+        starP = new Float32Array(ns);
+        starR = new Float32Array(ns);
+        for (let i = 0; i < ns; i++) {
+          starX[i] = Math.floor((Math.random() * w) / 2) * 2;
+          starY[i] = Math.floor((Math.random() * h * 0.55) / 2) * 2;
+          starP[i] = Math.random() * TAU;
+          starR[i] = 0.4 + Math.random() * 1.4;
+        }
+
+        const nc = Math.ceil(w / 260) + 2;
+        clouds = [];
+        cloudX = new Float32Array(nc);
+        cloudY = new Float32Array(nc);
+        for (let i = 0; i < nc; i++) {
+          clouds.push(makeCloud(i));
+          cloudX[i] = Math.random() * (w + 300);
+          cloudY[i] = Math.round((h * (0.05 + Math.random() * 0.27)) / CB) * CB;
+        }
+      },
+
+      draw(t) {
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h);
+
+        clearBuckets(starB);
+        for (let i = 0; i < starX.length; i++) {
+          const k = ((Math.sin(t * starR[i] + starP[i]) + 1) * 1.5) | 0;
+          starB[k > 2 ? 2 : k].push(starX[i], starY[i]);
+        }
+        for (let k = 0; k < 3; k++) {
+          const b = starB[k];
+          ctx.beginPath();
+          for (let j = 0; j < b.length; j += 2) ctx.rect(b[j], b[j + 1], 2, 2);
+          ctx.fillStyle = `rgba(${theme.starRgb}, ${0.25 + k * 0.3})`;
+          ctx.fill();
+        }
+
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(moon, mx, my);
+
+        const span = w + 300;
+        for (let i = 0; i < clouds.length; i++) {
+          const x = ((((cloudX[i] - t * CLOUD) % span) + span) % span) - 240;
+          ctx.drawImage(clouds[i], Math.round(x), cloudY[i]);
+        }
+
+        const crisp = (v) => Math.round(v * snap) / snap;
+        const oh = (origin + t * SPEED) * HILL;
+        const hc = Math.floor(oh / HB);
+        if (hc < h0 || hc > h0 + EXTRA - 1) buildHills(hc);
+        ctx.drawImage(hcv, crisp(h0 * HB - oh), h - hcv.height);
+
+        const o = origin + t * SPEED;
+        const tc = Math.floor(o / B);
+        if (tc < t0 || tc > t0 + EXTRA - 1) buildTerrain(tc);
+        ctx.drawImage(tcv, crisp(t0 * B - o), h - tcv.height);
+        ctx.imageSmoothingEnabled = true;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   // Blank canvas under a custom image: one frame, then the loop stays off.
@@ -2834,6 +3170,7 @@
     donuts: Donuts,
     fishes: Fishes,
     bigfish: BigFish,
+    voxel: Voxel,
     plain: Plain,
   };
 
