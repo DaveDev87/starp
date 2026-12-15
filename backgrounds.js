@@ -166,704 +166,6 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Ripples ("Rain"): light rain on a still swamp, seen straight from above.
-  // The water, duckweed and reeds are a static texture baked once per resize;
-  // each frame is one blit, a few batched ring strokes, the lily sprites and
-  // a handful of fireflies.
-  // ---------------------------------------------------------------------------
-  function Ripples() {
-    const POOL = 32; // max live drops
-    const LIFE = 5; // seconds a drop's rings stay visible
-    const SPEED = 24; // ring growth, px per second
-    const RINGS = 2; // concentric rings per drop
-    const GAP = 0.6; // seconds between rings of one drop
-    const OFF = 0.7; // light/shadow offset that gives rings their relief
-    const BUCKETS = 6;
-    // Swamp palette, deep to shallow: dark, murky olive-teal water.
-    const DEEP = [5, 10, 11];
-    const MID = [12, 23, 22];
-    const SILT = [26, 36, 28];
-    const ALGAE = [20, 34, 18]; // green scum gathering near the banks
-    const SKY = [36, 50, 58]; // faint reflection of an overcast sky
-    const FLIES = 7;
-    const buckets = makeBuckets(BUCKETS);
-    const rx = new Float32Array(POOL);
-    const ry = new Float32Array(POOL);
-    // Free slots hold Infinity: LIFE itself rounds down in a Float32Array.
-    const age = new Float32Array(POOL).fill(Infinity);
-    const amp = new Float32Array(POOL);
-    const bed = document.createElement("canvas");
-    const seed = (Math.random() * 0x7fffffff) | 0;
-    let w = 0,
-      h = 0,
-      rate = 1,
-      spawnAcc = 0,
-      lilies = null,
-      swamp = null,
-      glow = null;
-
-    // Value noise on a hashed lattice: deterministic per page load, so the
-    // texture keeps its shape when the window is resized.
-    function hash(x, y) {
-      let n = (x * 374761393 + y * 668265263 + seed) | 0;
-      n = Math.imul(n ^ (n >>> 13), 1274126177);
-      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-    }
-    function noise(x, y) {
-      const xi = Math.floor(x),
-        yi = Math.floor(y);
-      let fx = x - xi,
-        fy = y - yi;
-      fx = fx * fx * (3 - 2 * fx);
-      fy = fy * fy * (3 - 2 * fy);
-      const a = hash(xi, yi),
-        b = hash(xi + 1, yi),
-        c = hash(xi, yi + 1),
-        d = hash(xi + 1, yi + 1);
-      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    }
-    function fbm(x, y) {
-      let s = 0,
-        k = 0.5;
-      for (let o = 0; o < 4; o++) {
-        s += k * noise(x, y);
-        x = x * 2.03 + 17.1;
-        y = y * 2.03 + 9.7;
-        k *= 0.5;
-      }
-      return s / 0.9375;
-    }
-    const smooth = (a, b, v) => {
-      const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
-      return t * t * (3 - 2 * t);
-    };
-    // Seeded PRNG (mulberry32): baked details redraw identically on resize.
-    function prng(a) {
-      return () => {
-        a = (a + 0x6d2b79f5) | 0;
-        let t = Math.imul(a ^ (a >>> 15), 1 | a);
-        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-    // A point near the banks, away from the centered UI.
-    function edgePoint() {
-      let x, y;
-      do {
-        x = Math.random();
-        y = Math.random();
-      } while (Math.abs(x - 0.5) < 0.3 && Math.abs(y - 0.5) < 0.3);
-      return [x, y];
-    }
-
-    function buildBed() {
-      // Soft features only, so the noise is evaluated on a coarse grid (in
-      // CSS pixels) and upscaled with smoothing.
-      const S = 8;
-      const lw = Math.ceil(w / S) + 1,
-        lh = Math.ceil(h / S) + 1;
-      const low = document.createElement("canvas");
-      low.width = lw;
-      low.height = lh;
-      const lc = low.getContext("2d");
-      const img = lc.createImageData(lw, lh);
-      const d = img.data;
-      for (let y = 0, p = 0; y < lh; y++) {
-        for (let x = 0; x < lw; x++, p += 4) {
-          const u = (x * S) / 300,
-            v = (y * S) / 300;
-          // Domain warp: murky, organic patches instead of round blobs.
-          const q = fbm(u, v);
-          const depth = fbm(u + q * 1.6, v - q * 1.2 + 3.1);
-          const sky = smooth(0.58, 0.82, fbm(u * 0.45 + 7.3, v * 0.45 - 2.4));
-          const t1 = smooth(0.28, 0.6, depth);
-          const t2 = smooth(0.6, 0.8, depth) * 0.6;
-          // Algae: patchy, and only within a band along the banks.
-          const bank = Math.min(x * S, w - x * S, y * S, h - y * S);
-          const algae =
-            (1 - smooth(40, 260, bank)) *
-            smooth(0.42, 0.68, fbm(u * 1.7 + 11.2, v * 1.7 - 4.6));
-          for (let c = 0; c < 3; c++) {
-            let col = DEEP[c] + (MID[c] - DEEP[c]) * t1;
-            col += (SILT[c] - col) * t2;
-            col += (ALGAE[c] - col) * algae * 0.8;
-            col += (SKY[c] - col) * sky * 0.3;
-            d[p + c] = col;
-          }
-          d[p + 3] = 255;
-        }
-      }
-      lc.putImageData(img, 0, 0);
-
-      bed.width = canvas.width;
-      bed.height = canvas.height;
-      const bc = bed.getContext("2d");
-      bc.setTransform(dprScale, 0, 0, dprScale, 0, 0);
-      bc.imageSmoothingQuality = "high";
-      bc.drawImage(low, 0, 0, lw * S, lh * S);
-
-      // Fine speckle: suspended silt and surface grain.
-      const T = 160;
-      const tile = document.createElement("canvas");
-      tile.width = tile.height = T;
-      const tc = tile.getContext("2d");
-      const g = tc.createImageData(T, T);
-      for (let i = 0; i < g.data.length; i += 4) {
-        const r = Math.random();
-        const light = r > 0.5;
-        g.data[i] = g.data[i + 1] = g.data[i + 2] = light ? 200 : 0;
-        g.data[i + 3] = (light ? r - 0.5 : 0.5 - r) * 22;
-      }
-      tc.putImageData(g, 0, 0);
-      bc.fillStyle = bc.createPattern(tile, "repeat");
-      bc.fillRect(0, 0, w, h);
-
-      paintDuckweed(bc);
-      paintReeds(bc);
-
-      // Darker toward the banks.
-      const vg = bc.createRadialGradient(
-        w / 2,
-        h / 2,
-        Math.min(w, h) * 0.25,
-        w / 2,
-        h / 2,
-        Math.hypot(w, h) / 2,
-      );
-      vg.addColorStop(0, "rgba(0, 0, 0, 0)");
-      vg.addColorStop(1, "rgba(0, 0, 0, 0.55)");
-      bc.fillStyle = vg;
-      bc.fillRect(0, 0, w, h);
-    }
-
-    // Static swamp details, placed once per page load: duckweed rafts around
-    // the lily clusters and along the banks, reed clumps growing in from two
-    // corners, and fireflies hovering near the edges.
-    function makeSwamp() {
-      const rand = (a, b) => a + Math.random() * (b - a);
-      const seedOf = () => (Math.random() * 0x7fffffff) | 0;
-      const weed = [];
-      for (const l of lilies)
-        if (!l.flower && !l.leaf && l.dx === 0 && l.dy === 0)
-          weed.push({ fx: l.fx, fy: l.fy, r: rand(70, 120), seed: seedOf() });
-      for (let i = 0; i < 2; i++) {
-        const [fx, fy] = edgePoint();
-        weed.push({ fx, fy, r: rand(50, 90), seed: seedOf() });
-      }
-      // Two different corners: bit 0 is the side, bit 1 top or bottom.
-      const c0 = (Math.random() * 4) | 0;
-      const c1 = (c0 + 1 + ((Math.random() * 3) | 0)) % 4;
-      const reeds = [c0, c1]
-        .map((c) => [c & 1, c >> 1])
-        .map(([fx, fy]) => ({
-          fx,
-          fy,
-          // Rooted just off screen, so only the blade tips reach in.
-          dx: (fx ? 1 : -1) * rand(0, 12),
-          dy: (fy ? 1 : -1) * rand(0, 12),
-          reach: rand(170, 250),
-          seed: seedOf(),
-        }));
-      const flies = [];
-      for (let i = 0; i < FLIES; i++) {
-        const [fx, fy] = edgePoint();
-        flies.push({
-          fx,
-          fy,
-          ax: rand(20, 50),
-          ay: rand(15, 40),
-          sx: rand(0.02, 0.05),
-          sy: rand(0.02, 0.05),
-          ph: rand(0, TAU),
-          blink: rand(0.18, 0.32), // rad/s: a slow glow every ~25s
-        });
-      }
-      return { weed, reeds, flies };
-    }
-
-    // Tiny floating leaves gathered in loose rafts.
-    function paintDuckweed(bc) {
-      const COLORS = ["74, 104, 50", "90, 120, 56", "60, 88, 44"];
-      for (const p of swamp.weed) {
-        const rnd = prng(p.seed);
-        const g = () => rnd() + rnd() + rnd() - 1.5; // roughly gaussian
-        const ang = rnd() * TAU,
-          ca = Math.cos(ang),
-          sa = Math.sin(ang);
-        const cx = p.fx * w,
-          cy = p.fy * h;
-        const paths = COLORS.map(() => new Path2D());
-        let sx = 0,
-          sy = 0;
-        const n = Math.round(p.r * 3.5);
-        for (let i = 0; i < n; i++) {
-          if (i % 14 === 0) {
-            // New raft: elongated along the patch's axis.
-            const a = g() * p.r,
-              b = g() * p.r * 0.5;
-            sx = cx + a * ca - b * sa;
-            sy = cy + a * sa + b * ca;
-          }
-          const x = sx + g() * 9,
-            y = sy + g() * 9,
-            r = 0.8 + rnd() * 1.3;
-          const path = paths[(rnd() * COLORS.length) | 0];
-          path.moveTo(x + r, y);
-          path.arc(x, y, r, 0, TAU);
-        }
-        for (let c = 0; c < COLORS.length; c++) {
-          bc.fillStyle = `rgba(${COLORS[c]}, 0.6)`;
-          // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
-          bc.fill(paths[c]);
-        }
-      }
-    }
-
-    // Tapered blades fanning in from a root near a corner.
-    function paintReeds(bc) {
-      const COLORS = ["30, 42, 24", "42, 56, 30", "56, 70, 36"];
-      bc.save();
-      bc.shadowColor = "rgba(0, 0, 0, 0.6)";
-      bc.shadowBlur = 6 * dprScale;
-      bc.shadowOffsetX = 2 * dprScale;
-      bc.shadowOffsetY = 3 * dprScale;
-      for (const c of swamp.reeds) {
-        const rnd = prng(c.seed);
-        const bx = c.fx * w + c.dx,
-          by = c.fy * h + c.dy;
-        const dir = Math.atan2(h / 2 - by, w / 2 - bx);
-        const paths = COLORS.map(() => new Path2D());
-        for (let i = 0; i < 46; i++) {
-          const spread = (rnd() - 0.5) * 2.4;
-          const ang = dir + spread;
-          const len =
-            c.reach * (0.35 + rnd() * 0.65) * (1 - Math.abs(spread) * 0.3);
-          const wid = 1.8 + rnd() * 2.4;
-          const bend = (rnd() - 0.5) * 0.6;
-          const x0 = bx + (rnd() - 0.5) * 24,
-            y0 = by + (rnd() - 0.5) * 24;
-          const tx = x0 + Math.cos(ang) * len,
-            ty = y0 + Math.sin(ang) * len;
-          const qx = x0 + Math.cos(ang + bend) * len * 0.55,
-            qy = y0 + Math.sin(ang + bend) * len * 0.55;
-          const nx = -Math.sin(ang) * wid,
-            ny = Math.cos(ang) * wid;
-          // Later blades are lighter: they lie on top, nearer the light.
-          const path = paths[Math.min(2, ((i / 46) * 3) | 0)];
-          path.moveTo(x0 + nx, y0 + ny);
-          path.quadraticCurveTo(qx + nx * 0.5, qy + ny * 0.5, tx, ty);
-          path.quadraticCurveTo(qx - nx * 0.5, qy - ny * 0.5, x0 - nx, y0 - ny);
-          path.closePath();
-        }
-        for (let k = 0; k < COLORS.length; k++) {
-          bc.fillStyle = `rgb(${COLORS[k]})`;
-          // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
-          bc.fill(paths[k]);
-        }
-      }
-      bc.restore();
-    }
-
-    function onReeds(x, y) {
-      for (const c of swamp.reeds) {
-        const dx = c.fx * w + c.dx - x,
-          dy = c.fy * h + c.dy - y;
-        if (dx * dx + dy * dy < c.reach * c.reach * 0.5) return true;
-      }
-      return false;
-    }
-
-    function buildGlow(dpr) {
-      const R = 14;
-      const s = document.createElement("canvas");
-      s.width = s.height = Math.ceil(R * 2 * dpr);
-      const c = s.getContext("2d");
-      const m = s.width / 2;
-      const g = c.createRadialGradient(m, m, 0, m, m, m);
-      g.addColorStop(0, "rgba(236, 248, 170, 1)");
-      g.addColorStop(0.12, "rgba(210, 236, 120, 0.8)");
-      g.addColorStop(0.4, "rgba(170, 210, 90, 0.18)");
-      g.addColorStop(1, "rgba(150, 200, 80, 0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, s.width, s.height);
-      glow = { canvas: s, span: R * 2 };
-    }
-
-    // Each firefly wanders a slow loop and glows now and then.
-    function drawFlies(t) {
-      const { canvas: s, span } = glow;
-      for (const f of swamp.flies) {
-        const on = Math.sin(t * f.blink + f.ph);
-        if (on <= 0.6) continue;
-        const k = (on - 0.6) / 0.4;
-        ctx.globalAlpha = k * k * 0.7;
-        const x = f.fx * w + Math.sin(t * f.sx + f.ph) * f.ax,
-          y = f.fy * h + Math.cos(t * f.sy + f.ph * 1.3) * f.ay;
-        ctx.drawImage(s, x - span / 2, y - span / 2, span, span);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    // Water lilies: a few clusters of pads (and the odd flower) near the
-    // banks, clear of the centered UI. Each is a sprite pre-rendered per
-    // resize and drawn above the ripples with a slow, slight drift.
-    // Positions are fractions of the screen plus a pixel offset, so clusters
-    // keep their place and shape across resizes.
-    function makeLilies() {
-      const rand = (a, b) => a + Math.random() * (b - a);
-      const list = [];
-      const clusters = 2 + ((Math.random() * 2) | 0);
-      for (let c = 0; c < clusters; c++) {
-        // Alternate between the side and the top/bottom bands.
-        const edge = (v) => (v < 0.5 ? rand(0.02, 0.16) : rand(0.84, 0.98));
-        const side = c % 2 === 0;
-        const fx = side ? edge(Math.random()) : rand(0.1, 0.9);
-        const fy = side ? rand(0.1, 0.9) : edge(Math.random());
-        const pads = [];
-        const n = 3 + ((Math.random() * 4) | 0);
-        for (let tries = 0; pads.length < n && tries < 60; tries++) {
-          const r = pads.length ? rand(14, 34) : rand(32, 46);
-          const a = rand(0, TAU),
-            d = pads.length ? rand(30, 120) : 0;
-          const dx = Math.cos(a) * d,
-            dy = Math.sin(a) * d;
-          // Pads may touch but barely overlap.
-          if (
-            pads.some(
-              (p) => Math.hypot(p.dx - dx, p.dy - dy) < (p.r + r) * 0.92,
-            )
-          )
-            continue;
-          pads.push({ fx, fy, dx, dy, r, flower: false, rot: rand(0, TAU) });
-        }
-        list.push(...pads);
-        // Most clusters bloom: a flower resting on the edge of a pad.
-        if (Math.random() < 0.75) {
-          const p = pads[0]; // the largest
-          const a = rand(0, TAU);
-          list.push({
-            fx,
-            fy,
-            dx: p.dx + Math.cos(a) * p.r * 0.45,
-            dy: p.dy + Math.sin(a) * p.r * 0.45,
-            r: rand(15, 21),
-            flower: true,
-            rot: rand(0, TAU),
-          });
-        }
-      }
-      // A few fallen leaves drifting on their own.
-      for (let i = 0; i < 3; i++) {
-        const [fx, fy] = edgePoint();
-        list.push({
-          fx,
-          fy,
-          dx: 0,
-          dy: 0,
-          r: rand(14, 20),
-          flower: false,
-          leaf: true,
-          rot: rand(0, TAU),
-        });
-      }
-      for (const l of list) l.phase = rand(0, TAU);
-      return list;
-    }
-
-    function sprite(r, dpr, paint) {
-      const span = Math.ceil((r + 8) * 2); // margin for the drop shadow
-      const s = document.createElement("canvas");
-      s.width = s.height = Math.ceil(span * dpr);
-      const c = s.getContext("2d");
-      c.setTransform(dpr, 0, 0, dpr, (span * dpr) / 2, (span * dpr) / 2);
-      paint(c, dpr);
-      return { canvas: s, span };
-    }
-
-    // Shadow offsets ignore the transform, so they are turned by -rot here
-    // to land bottom right once the sprite is drawn rotated.
-    function shadow(c, dpr, rot, blur, alpha) {
-      const cs = Math.cos(-rot),
-        sn = Math.sin(-rot);
-      c.shadowColor = `rgba(0, 0, 0, ${alpha})`;
-      c.shadowBlur = blur * dpr;
-      c.shadowOffsetX = (1.5 * cs - 2.5 * sn) * dpr;
-      c.shadowOffsetY = (1.5 * sn + 2.5 * cs) * dpr;
-    }
-
-    // Lighting is fixed to the top left (like the ripples), but sprites are
-    // rotated when drawn; `rot` is undone here so the light stays put.
-    function padSprite(l, dpr) {
-      const r = l.r;
-      return sprite(r, dpr, (c) => {
-        const gap = 0.14 + Math.random() * 0.1; // half-width of the slit
-        const notch = Math.random() * TAU;
-        const k = 2 + ((Math.random() * 3) | 0),
-          ph = Math.random() * TAU;
-        const STEPS = 56;
-        const edge = new Path2D();
-        edge.moveTo(0, 0);
-        for (let i = 0; i <= STEPS; i++) {
-          const a = notch + gap + ((TAU - 2 * gap) * i) / STEPS;
-          const rr = r * (1 + 0.03 * Math.sin(a * k + ph));
-          edge.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        }
-        edge.closePath();
-
-        const lx = Math.cos(-l.rot - 2.36) * r * 0.4,
-          ly = Math.sin(-l.rot - 2.36) * r * 0.4;
-        const g = c.createRadialGradient(lx, ly, 0, 0, 0, r * 1.1);
-        g.addColorStop(0, "rgb(44, 70, 42)");
-        g.addColorStop(1, "rgb(20, 38, 26)");
-        c.save();
-        shadow(c, dpr, l.rot, 6, 0.6);
-        c.fillStyle = g;
-        // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- canvas fill
-        c.fill(edge);
-        c.restore();
-
-        c.save();
-        c.clip(edge);
-        // Veins from the center toward the rim.
-        c.strokeStyle = "rgba(130, 160, 110, 0.16)";
-        c.lineWidth = 0.7;
-        c.beginPath();
-        const V = 13;
-        for (let v = 0; v < V; v++) {
-          const a = notch + gap + ((TAU - 2 * gap) * (v + 0.5)) / V;
-          c.moveTo(0, 0);
-          c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        c.stroke();
-        // Slightly curled, darker rim (half the stroke is clipped away).
-        c.strokeStyle = "rgba(0, 0, 0, 0.28)";
-        c.lineWidth = 3;
-        c.stroke(edge);
-        c.restore();
-        c.strokeStyle = "rgba(160, 200, 140, 0.18)";
-        c.lineWidth = 1;
-        c.beginPath();
-        c.arc(0, 0, r * 0.98, -l.rot - 3.4, -l.rot - 1.3);
-        c.stroke();
-      });
-    }
-
-    const LEAF_BROWNS = [
-      "rgb(74, 54, 32)",
-      "rgb(86, 62, 34)",
-      "rgb(64, 50, 30)",
-    ];
-
-    // A pointed leaf with its stem and midrib.
-    function leafSprite(l, dpr) {
-      const r = l.r;
-      return sprite(r, dpr, (c) => {
-        c.save();
-        shadow(c, dpr, l.rot, 4, 0.5);
-        c.fillStyle = LEAF_BROWNS[(Math.random() * LEAF_BROWNS.length) | 0];
-        c.beginPath();
-        c.moveTo(-r, 0);
-        c.quadraticCurveTo(0, -r * 0.62, r, 0);
-        c.quadraticCurveTo(0, r * 0.62, -r, 0);
-        c.fill();
-        c.restore();
-        c.strokeStyle = "rgba(30, 20, 10, 0.55)";
-        c.lineWidth = 0.8;
-        c.beginPath();
-        c.moveTo(-r - 4, 0.6);
-        c.lineTo(r * 0.85, 0);
-        c.stroke();
-      });
-    }
-
-    function flowerSprite(l, dpr) {
-      const r = l.r;
-      return sprite(r, dpr, (c) => {
-        const g = c.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-        g.addColorStop(0, "rgb(236, 226, 230)");
-        g.addColorStop(1, "rgb(176, 128, 152)");
-        const layers = [
-          [9, 1, 0.3, 0],
-          [9, 0.78, 0.28, 0.5],
-          [7, 0.55, 0.26, 0.25],
-        ];
-        for (let li = 0; li < layers.length; li++) {
-          const [n, len, wid, off] = layers[li];
-          c.save();
-          if (li === 0) shadow(c, dpr, l.rot, 5, 0.5);
-          c.fillStyle = g;
-          c.strokeStyle = "rgba(90, 40, 70, 0.35)";
-          c.lineWidth = 0.5;
-          for (let i = 0; i < n; i++) {
-            const a = ((i + off) / n) * TAU;
-            const ca = Math.cos(a),
-              sa = Math.sin(a);
-            const L = r * len,
-              W = r * wid;
-            // A pointed petal along angle a.
-            c.beginPath();
-            c.moveTo(0, 0);
-            c.quadraticCurveTo(
-              ca * L * 0.5 - sa * W,
-              sa * L * 0.5 + ca * W,
-              ca * L,
-              sa * L,
-            );
-            c.quadraticCurveTo(
-              ca * L * 0.5 + sa * W,
-              sa * L * 0.5 - ca * W,
-              0,
-              0,
-            );
-            c.fill();
-            c.stroke();
-          }
-          c.restore();
-        }
-        c.fillStyle = "rgb(214, 172, 70)";
-        c.beginPath();
-        c.arc(0, 0, r * 0.17, 0, TAU);
-        c.fill();
-        c.fillStyle = "rgb(240, 206, 110)";
-        for (let i = 0; i < 10; i++) {
-          const a = (i / 10) * TAU;
-          c.fillRect(
-            Math.cos(a) * r * 0.2 - 0.6,
-            Math.sin(a) * r * 0.2 - 0.6,
-            1.2,
-            1.2,
-          );
-        }
-      });
-    }
-
-    function buildLilies(dpr) {
-      if (!lilies) lilies = makeLilies();
-      for (const l of lilies)
-        l.sprite = l.flower
-          ? flowerSprite(l, dpr)
-          : l.leaf
-            ? leafSprite(l, dpr)
-            : padSprite(l, dpr);
-    }
-
-    function onPad(x, y) {
-      for (const l of lilies) {
-        if (l.flower) continue;
-        const dx = l.fx * w + l.dx - x,
-          dy = l.fy * h + l.dy - y;
-        if (dx * dx + dy * dy < (l.r + 3) * (l.r + 3)) return true;
-      }
-      return false;
-    }
-
-    function drawLilies(t) {
-      for (const l of lilies) {
-        // A barely-there drift and turn, as if nudged by the rain.
-        const x = l.fx * w + l.dx + Math.sin(t * 0.13 + l.phase) * 1.2,
-          y = l.fy * h + l.dy + Math.cos(t * 0.11 + l.phase) * 1.2;
-        const a = l.rot + Math.sin(t * 0.2 + l.phase) * 0.03;
-        const cs = Math.cos(a) * dprScale,
-          sn = Math.sin(a) * dprScale;
-        ctx.setTransform(cs, sn, -sn, cs, x * dprScale, y * dprScale);
-        const { canvas: s, span } = l.sprite;
-        ctx.drawImage(s, -span / 2, -span / 2, span, span);
-      }
-      ctx.setTransform(dprScale, 0, 0, dprScale, 0, 0);
-    }
-
-    function spawn() {
-      for (let i = 0; i < POOL; i++) {
-        if (age[i] < LIFE) continue;
-        // Drops landing on a pad or in the reeds leave no ring.
-        let tries = 0;
-        do {
-          rx[i] = Math.random() * w;
-          ry[i] = Math.random() * h;
-        } while ((onPad(rx[i], ry[i]) || onReeds(rx[i], ry[i])) && ++tries < 4);
-        age[i] = 0;
-        amp[i] = 0.5 + Math.random() * 0.5; // drop size variety
-        return;
-      }
-    }
-
-    function strokeRings(rgb, peak, dx) {
-      for (let b = 0; b < BUCKETS; b++) {
-        const list = buckets[b];
-        if (!list.length) continue;
-        ctx.strokeStyle = `rgba(${rgb}, ${((b + 0.5) / BUCKETS) * peak})`;
-        ctx.beginPath();
-        for (let k = 0; k < list.length; k += 3) {
-          const x = list[k] + dx,
-            y = list[k + 1] + dx,
-            r = list[k + 2];
-          ctx.moveTo(x + r, y);
-          ctx.arc(x, y, r, 0, TAU);
-        }
-        ctx.stroke();
-      }
-    }
-
-    return {
-      // Slow, soft motion: 30fps is indistinguishable here.
-      fps: 30,
-
-      resize(W, H, dpr) {
-        w = W;
-        h = H;
-        if (!lilies) lilies = makeLilies();
-        if (!swamp) swamp = makeSwamp();
-        buildBed();
-        buildLilies(dpr);
-        buildGlow(dpr);
-        // A sparse drizzle: under 1 drop/s on a laptop screen.
-        rate = Math.max(0.5, Math.min(1.6, (w * h) / 1500000));
-        if (!age.some((a) => a < LIFE))
-          for (let i = 0; i < Math.round(rate * 3); i++) {
-            spawn();
-            age[i] = Math.random() * LIFE; // pre-warm: start mid-shower
-          }
-      },
-
-      draw(t, dt) {
-        spawnAcc += dt * rate;
-        while (spawnAcc >= 1) {
-          spawnAcc -= 1;
-          spawn();
-        }
-
-        ctx.drawImage(bed, 0, 0, w, h);
-
-        clearBuckets(buckets);
-        for (let i = 0; i < POOL; i++) {
-          const a = (age[i] += dt);
-          if (a >= LIFE) continue;
-          const fade = 1 - a / LIFE;
-          for (let k = 0; k < RINGS; k++) {
-            const ak = a - k * GAP;
-            if (ak <= 0) break;
-            const r = 1.5 + ak * SPEED;
-            // Energy spreads over a growing circle and dies out with time;
-            // trailing rings are weaker.
-            const e = fade * fade * amp[i] * (1 - k * 0.3) * (40 / (40 + r));
-            const b = Math.min(BUCKETS - 1, (e * 1.8 * BUCKETS) | 0);
-            if (b < 0) continue;
-            buckets[b].push(rx[i], ry[i], r);
-          }
-        }
-
-        // Lit from the top left: a pale crest edge above a dark trough edge.
-        ctx.lineWidth = 1.3;
-        strokeRings("0, 0, 0", 0.6, OFF);
-        strokeRings(theme.starRgb, 0.34, -OFF);
-
-        drawLilies(t);
-        drawFlies(t);
-      },
-    };
-  }
-
-  // ---------------------------------------------------------------------------
   // Space: a still star field where a share of stars twinkle, plus the odd
   // shooting star. Static stars and nebula are pre-rendered once per resize.
   // ---------------------------------------------------------------------------
@@ -2702,6 +2004,169 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Rain (setting "ripples"): ASCII rain over a pool, seen from the side.
+  // Drops fall at three depths (far ones dim, short and slow) on a slowly
+  // turning wind. Near drops splash where they land, sending ( ) ripples
+  // along the water, or on top of the page content, which keeps the rain off
+  // whatever is under it; far drops pass behind it.
+  // ---------------------------------------------------------------------------
+  function Rain() {
+    const grid = AsciiGrid({
+      fontPx: 14,
+      line: 16,
+      tones: [
+        "rgba(170, 195, 220, 0.16)", // far rain, deep water
+        "rgba(170, 195, 220, 0.3)", // mid rain
+        "rgba(200, 220, 240, 0.5)", // near rain
+        "rgba(150, 190, 225, 0.4)", // water surface
+        "rgba(225, 238, 250, 0.7)", // splashes
+      ],
+      rimTones: [0, 0, 1, 1, 1],
+    });
+    const codes = (s) => Uint16Array.from(s, (ch) => ch.charCodeAt(0));
+    const [DOT, BACK, SLASH, OPEN, CLOSE, TILDE, DASH] = codes(".\\/()~-");
+    // Per depth, far to near: trail glyphs from the head up, speed range in
+    // rows per second, and how often a new drop is that deep.
+    const TRAIL = ["'", "|'", "||'"].map(codes);
+    const SPEED = [
+      [12, 16],
+      [20, 26],
+      [30, 38],
+    ];
+    const SHARE = [0.5, 0.8];
+    const SPLASHES = 48;
+    const WATER_LIFE = 1.3; // seconds a ripple spreads
+    const ROOF_LIFE = 0.35;
+    const sx = new Int16Array(SPLASHES);
+    const sy = new Int16Array(SPLASHES);
+    const sa = new Float32Array(SPLASHES).fill(Infinity); // age; free: Infinity
+    const sw = new Uint8Array(SPLASHES); // 1 on water, 0 on the content
+
+    let n = 0,
+      dx, // per drop: column of the head
+      dy, // per drop: row of the head
+      dv, // per drop: speed, rows per second
+      dd, // per drop: depth, 0 (far) to 2 (near)
+      next = 0, // splash slot to reuse
+      surf = 0, // row of the water surface
+      wind = 0.12; // columns moved per row fallen
+
+    function drop(i, anywhere) {
+      const r = Math.random();
+      const d = r < SHARE[0] ? 0 : r < SHARE[1] ? 1 : 2;
+      dd[i] = d;
+      dv[i] = SPEED[d][0] + Math.random() * (SPEED[d][1] - SPEED[d][0]);
+      dy[i] = anywhere ? Math.random() * surf : -Math.random() * 8;
+      // The wind carries drops right, so some start left of the screen.
+      dx[i] = Math.random() * (grid.cols + surf * 0.25) - surf * 0.25;
+    }
+
+    function splash(c, r, water, age = 0) {
+      const k = next;
+      next = (next + 1) % SPLASHES;
+      sx[k] = c;
+      sy[k] = r;
+      sa[k] = age;
+      sw[k] = water ? 1 : 0;
+    }
+
+    return {
+      fps: 24,
+      fitsContent: true,
+
+      resize(w, h) {
+        grid.fit(w, h);
+        const { cols, rows } = grid;
+        surf = rows - Math.max(3, Math.round(rows * 0.14));
+        n = Math.min(560, Math.round((cols * surf) / 28));
+        dx = new Float32Array(n);
+        dy = new Float32Array(n);
+        dv = new Float32Array(n);
+        dd = new Uint8Array(n);
+        for (let i = 0; i < n; i++) drop(i, true);
+        // Ripples already spreading, so a still frame looks complete.
+        sa.fill(Infinity);
+        for (let k = 0; k < 10; k++)
+          splash(
+            (Math.random() * cols) | 0,
+            surf,
+            true,
+            Math.random() * WATER_LIFE,
+          );
+      },
+
+      draw(t, dt) {
+        const { cols, rows, keep } = grid;
+        wind = 0.12 + 0.08 * Math.sin(t * 0.07);
+        grid.clear();
+
+        // Water: a wavy surface over sparse, drifting glints.
+        for (let c = 0; c < cols; c++) {
+          const v =
+            Math.sin(c * 0.35 + t * 1.3) + 0.6 * Math.sin(c * 0.13 - t * 0.7);
+          grid.put(c, surf, v > 0.8 ? TILDE : DASH, 3);
+          for (let r = surf + 1; r < rows; r++) {
+            const g =
+              Math.sin(c * 0.23 + r * 1.9 + t * 0.5) *
+              Math.sin(c * 0.071 - t * 0.35 + r * 0.7);
+            if (g > 0.5) grid.put(c, r, g > 0.75 ? TILDE : DASH, 0);
+          }
+        }
+
+        // Drops.
+        for (let i = 0; i < n; i++) {
+          const d = dd[i];
+          dy[i] += dv[i] * dt;
+          dx[i] += dv[i] * dt * wind;
+          const r = Math.floor(dy[i]);
+          const c = Math.round(dx[i]);
+          const seen = c >= 0 && c < cols;
+          if (r >= surf) {
+            if (d && seen) splash(c, surf, true);
+            drop(i, false);
+            continue;
+          }
+          if (d && seen && r >= 0 && keep[r * cols + c] === 0) {
+            // Fast drops skip rows: splash on the first covered one.
+            let top = r;
+            while (top > 0 && keep[(top - 1) * cols + c] === 0) top--;
+            if (top > 0) splash(c, top - 1, false);
+            drop(i, false);
+            continue;
+          }
+          const trail = TRAIL[d];
+          for (let k = 0; k < trail.length; k++)
+            grid.put(Math.round(dx[i] - k * wind), r - k, trail[k], d);
+        }
+
+        // Splashes: a \ / crown, then droplets, and on water a ripple.
+        for (let k = 0; k < SPLASHES; k++) {
+          const a = (sa[k] += dt);
+          if (a >= (sw[k] ? WATER_LIFE : ROOF_LIFE)) continue;
+          const c = sx[k];
+          const r = sy[k];
+          const up = sw[k] ? r - 1 : r;
+          if (a < 0.14) {
+            grid.put(c - 1, up, BACK, 4);
+            grid.put(c + 1, up, SLASH, 4);
+          } else if (a < 0.32) {
+            grid.put(c - 2, up, DOT, 4);
+            grid.put(c + 2, up, DOT, 4);
+          }
+          if (sw[k]) {
+            const s = 1 + ((a * 4) | 0);
+            const tn = a < 0.5 ? 4 : 3;
+            grid.put(c - s, r, OPEN, tn);
+            grid.put(c + s, r, CLOSE, tn);
+          }
+        }
+
+        grid.paint();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Blocks (after omarchy.org): a grid of square pixels in shades of green,
   // dense toward the edges and clear in the middle, flickering on and off as
   // slow waves and per-cell twinkles cross a threshold.
@@ -3159,7 +2624,7 @@
 
   const SCENES = {
     particles: Particles,
-    ripples: Ripples,
+    ripples: Rain,
     space: Space,
     orbs: Orbs,
     circuit: Circuit,
