@@ -448,11 +448,7 @@
 
     card.append(head, grid);
     spotFromItems(card, t.items.slice(0, shown));
-    li.append(
-      card,
-      ctl("edit", "open", "Edit tile", t.title, ICON_EDIT),
-      ctl("delete", "delete-tile", "Delete tile", t.title, ICON_DEL),
-    );
+    li.append(card);
     return li;
   }
 
@@ -715,7 +711,6 @@
     const id = act?.closest(".fav")?.dataset.id;
     if (!id) return;
     if (act.dataset.action === "open") openTile(id);
-    else if (act.dataset.action === "delete-tile") deleteTile(id);
   });
 
   addFavBtn.addEventListener("click", () => openDialog(null, null));
