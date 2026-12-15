@@ -2270,13 +2270,13 @@
         hasImage = true;
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- BroadcastChannel
         channel?.postMessage(IMAGE_KEY);
-        if (Starp.settings.background === "image") showImage();
+        if (Starp.background === "image") showImage();
         else Starp.setSetting("background", "image");
       },
     };
 
   readTheme();
-  wanted = window.Starp ? Starp.settings.background : "particles";
+  wanted = window.Starp ? Starp.background : "particles";
   if (wanted === "image") {
     // Blank until the image is read, rather than a flash of another scene.
     use("plain");
@@ -2291,8 +2291,8 @@
     });
   }
   if (window.Starp)
-    Starp.onSettings((s, prev) => {
-      if (s.background !== prev.background) choose(s.background);
+    Starp.onSettings(() => {
+      if (Starp.background !== wanted) choose(Starp.background);
     });
   start();
 })();

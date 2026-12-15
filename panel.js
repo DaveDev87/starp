@@ -10,10 +10,11 @@
 
   function syncInputs(s) {
     for (const input of panel.querySelectorAll("input[name]")) {
+      // The background radios mark the scene on screen, even a shuffled one.
+      const value =
+        input.name === "background" ? Starp.background : s[input.name];
       input.checked =
-        input.type === "checkbox"
-          ? s[input.name] === "on"
-          : s[input.name] === input.value;
+        input.type === "checkbox" ? value === "on" : value === input.value;
     }
   }
 
@@ -93,16 +94,16 @@
   });
   document.getElementById("bg-image-pick").addEventListener("click", pickImage);
 
-  function updateImageHint(s) {
-    imageHint.hidden = s.background !== "image";
+  function updateImageHint() {
+    imageHint.hidden = Starp.background !== "image";
   }
 
   Starp.onSettings((s) => {
     syncInputs(s);
     updateHint();
-    updateImageHint(s);
+    updateImageHint();
   });
   syncInputs(Starp.settings);
   updateHint();
-  updateImageHint(Starp.settings);
+  updateImageHint();
 })();

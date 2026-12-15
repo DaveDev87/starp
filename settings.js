@@ -79,6 +79,7 @@ window.Starp = (() => {
     showSearch: TOGGLE,
     showTiles: TOGGLE,
     showFavs: TOGGLE,
+    bgShuffle: TOGGLE,
   };
   const DEFAULTS = {
     theme: "dark",
@@ -94,6 +95,7 @@ window.Starp = (() => {
     showSearch: "on",
     showTiles: "on",
     showFavs: "on",
+    bgShuffle: "off",
   };
 
   function clean(raw) {
@@ -113,10 +115,26 @@ window.Starp = (() => {
   const listeners = new Set();
   const root = document.documentElement;
 
+  // The background this page shows. With bgShuffle on, each new tab picks a
+  // random scene (never the custom image, and not the one the last tab got);
+  // the saved setting is left alone, so turning shuffle off goes back to it.
+  const SHUFFLE = OPTIONS.background.filter((b) => b !== "image");
+  function pickBackground() {
+    if (settings.bgShuffle !== "on") return settings.background;
+    const last = read("bgLast", "");
+    const pool = SHUFFLE.filter((b) => b !== last);
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    try {
+      localStorage.setItem("bgLast", JSON.stringify(pick));
+    } catch {}
+    return pick;
+  }
+  let background = pickBackground();
+
   function apply() {
     root.dataset.theme = settings.theme;
     // "ascii" is a light scene: CSS swaps the --scene-* / --on-scene* colors.
-    root.dataset.background = settings.background;
+    root.dataset.background = background;
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
     root.dataset.favSize = settings.favSize;
@@ -129,6 +147,13 @@ window.Starp = (() => {
   }
 
   function emit(prev) {
+    // Choosing a background (here or on another device) shows it; turning
+    // shuffle on keeps the current one until the next tab.
+    if (
+      settings.background !== prev.background ||
+      (settings.bgShuffle === "off" && prev.bgShuffle === "on")
+    )
+      background = settings.background;
     apply();
     for (const fn of listeners) fn(settings, prev);
   }
@@ -153,13 +178,19 @@ window.Starp = (() => {
     get settings() {
       return settings;
     },
+    // The scene shown on this page, which differs from settings.background
+    // while shuffling.
+    get background() {
+      return background;
+    },
     setSetting(key, value) {
-      if (
-        !OPTIONS[key] ||
-        !OPTIONS[key].includes(value) ||
-        settings[key] === value
-      )
-        return;
+      if (!OPTIONS[key] || !OPTIONS[key].includes(value)) return;
+      // Re-choosing the saved background brings it back over a shuffled one.
+      if (key === "background" && value !== background) {
+        background = value;
+        if (settings.background === value) return emit(settings);
+      }
+      if (settings[key] === value) return;
       const prev = settings;
       settings = { ...settings, [key]: value };
       write("settings", settings);

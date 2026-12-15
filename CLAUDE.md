@@ -66,6 +66,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 
 A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally with `fps` (frame cap) and `scale` (backing-store resolution). To add one, register it in `SCENES`, add it to `OPTIONS.background`, and add its radio. Setting values and labels can differ (`ripples` is shown as "Rain").
 
+- Read the scene on screen from `Starp.background`, not `settings.background`: with `bgShuffle` on, `settings.js` picks a random scene per page (never `image`, never the previous tab's, tracked device-locally in `localStorage.bgLast`) and leaves the saved setting alone.
 - Draw in CSS pixels. After changing the context transform, restore it to `dprScale`.
 - Avoid per-frame allocations: preallocate typed arrays and batch draws into opacity buckets, as the existing scenes do.
 - With reduced motion, only one still frame is rendered (`clock = 10`), so a scene must look complete without animating.
