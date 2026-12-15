@@ -1947,6 +1947,106 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Blocks (after omarchy.org): a grid of square pixels in shades of green,
+  // dense toward the edges and clear in the middle, flickering on and off as
+  // slow waves and per-cell twinkles cross a threshold.
+  // ---------------------------------------------------------------------------
+  function Blocks() {
+    const PITCH = 20;
+    const CELL = 10;
+    // Dim to bright; the dim shades show most often.
+    const SHADES = [
+      "rgb(57, 72, 46)",
+      "rgb(103, 133, 73)",
+      "rgb(158, 206, 106)",
+      "rgb(187, 221, 151)",
+      "rgb(218, 236, 198)",
+    ];
+    const NS = SHADES.length;
+    const ON = 0.62; // field value where a cell lights up
+    const STEP = 0.17; // field range per shade
+
+    let w = 0,
+      h = 0,
+      cols = 0,
+      rows = 0,
+      ox = 0,
+      oy = 0,
+      edge, // per cell: squared distance from the center, 0..~1.4
+      phase, // per cell: twinkle phase
+      rate, // per cell: twinkle speed
+      shade; // per cell: shade index this frame, -1 when off
+
+    return {
+      fps: 12,
+
+      resize(W, H) {
+        w = W;
+        h = H;
+        cols = Math.ceil(w / PITCH) + 1;
+        rows = Math.ceil(h / PITCH) + 1;
+        ox = (w - (cols - 1) * PITCH - CELL) / 2;
+        oy = (h - (rows - 1) * PITCH - CELL) / 2;
+        const n = cols * rows;
+        edge = new Float32Array(n);
+        phase = new Float32Array(n);
+        rate = new Float32Array(n);
+        shade = new Int8Array(n);
+        const hw = w / 2,
+          hh = h / 2;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const dy = (oy + r * PITCH + CELL / 2 - hh) / hh;
+          for (let c = 0; c < cols; c++, i++) {
+            const dx = (ox + c * PITCH + CELL / 2 - hw) / hw;
+            const e = Math.hypot(dx, dy * 1.1) / 1.25;
+            edge[i] = e * e;
+            phase[i] = Math.random() * TAU;
+            rate[i] = 0.6 + Math.random() * 1.8;
+          }
+        }
+      },
+
+      draw(t) {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const ta = t * 0.5,
+          tb = t * 0.3,
+          tc = t * 0.37;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const bend = Math.sin(r * 0.17 - tb) * 1.5;
+          for (let c = 0; c < cols; c++, i++) {
+            const wave =
+              Math.sin(c * 0.23 + ta + bend) *
+              Math.sin(r * 0.19 - tc + c * 0.05);
+            const v =
+              edge[i] * 0.78 +
+              wave * 0.22 +
+              Math.sin(t * rate[i] + phase[i]) * 0.18;
+            if (v < ON) shade[i] = -1;
+            else {
+              const s = ((v - ON) / STEP) | 0;
+              shade[i] = s < NS ? s : NS - 1;
+            }
+          }
+        }
+
+        // One path and one fill per shade.
+        for (let s = 0; s < NS; s++) {
+          ctx.beginPath();
+          for (let r = 0, i = 0; r < rows; r++) {
+            const y = oy + r * PITCH;
+            for (let c = 0; c < cols; c++, i++)
+              if (shade[i] === s) ctx.rect(ox + c * PITCH, y, CELL, CELL);
+          }
+          ctx.fillStyle = SHADES[s];
+          ctx.fill();
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   // Blank canvas under a custom image: one frame, then the loop stays off.
@@ -1975,6 +2075,7 @@
     waves: Waves,
     ascii: Ascii,
     "ascii-dark": () => Ascii(true),
+    blocks: Blocks,
     plain: Plain,
   };
 

@@ -65,6 +65,7 @@ window.Starp = (() => {
       "waves",
       "ascii",
       "ascii-dark",
+      "blocks",
       "image",
     ],
     addStyle: ["ghost", "accent", "rail"],
