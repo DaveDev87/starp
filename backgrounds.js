@@ -1947,6 +1947,761 @@
   }
 
   // ---------------------------------------------------------------------------
+  // ASCII grid shared by the scenes that keep clear of the page content
+  // (Donuts, Fishes). Each frame, a scene puts characters into cells with a
+  // tone; paint() then draws each row once per tone. fit() measures the box
+  // around the search bar, tiles and favorites and keeps it clear, padded,
+  // with a rim where art is dimmed. The rim's edges are jittered per cell (by
+  // a hash, so re-fitting after a content change doesn't reshuffle them) and
+  // read as dithered.
+  // ---------------------------------------------------------------------------
+  const hash = (i) => {
+    const x = Math.sin(i * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+
+  function AsciiGrid({ fontPx, line, tones, rimTones }) {
+    const FONT = `${fontPx}px ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+    const PAD = 20; // px of clear space around the content
+    const RIM = 44; // px of dimmed art around the clearing
+    const SPACE = 32;
+    const content = document.querySelectorAll("main.stack > *");
+    let w = 0,
+      h = 0,
+      buf; // char codes of one row, reused for every row and tone
+
+    const g = {
+      line,
+      rim: rimTones, // tone to use for each tone on the clearing's rim
+      cw: 9,
+      cols: 0,
+      rows: 0,
+      code: null, // per cell: char code this frame
+      tone: null, // per cell: tone index this frame, -1 when blank
+      keep: null, // per cell: 0 inside the clearing, 1 on its rim, 2 outside
+      // The padded content box in CSS px, rim included; null when nothing
+      // is shown.
+      box: null,
+
+      fit(W, H) {
+        w = W;
+        h = H;
+        ctx.font = FONT;
+        const cw = (g.cw = ctx.measureText("M").width || 9);
+        const cols = (g.cols = Math.ceil(w / cw));
+        const rows = (g.rows = Math.ceil(h / line));
+        const n = cols * rows;
+        g.code = new Uint16Array(n);
+        g.tone = new Int8Array(n);
+        const keep = (g.keep = new Uint8Array(n));
+        buf = new Uint16Array(cols);
+
+        let x0 = Infinity,
+          y0 = Infinity,
+          x1 = -Infinity,
+          y1 = -Infinity;
+        for (const el of content) {
+          const b = el.getBoundingClientRect();
+          if (!b.width || !b.height) continue;
+          x0 = Math.min(x0, b.left);
+          y0 = Math.min(y0, b.top);
+          x1 = Math.max(x1, b.right);
+          y1 = Math.max(y1, b.bottom);
+        }
+        const any = x1 > x0;
+        g.box = any
+          ? {
+              x0: x0 - PAD - RIM,
+              y0: y0 - PAD - RIM,
+              x1: x1 + PAD + RIM,
+              y1: y1 + PAD + RIM,
+            }
+          : null;
+        const bx = (x0 + x1) / 2,
+          by = (y0 + y1) / 2,
+          bw = (x1 - x0) / 2 + PAD,
+          bh = (y1 - y0) / 2 + PAD;
+        for (let r = 0, i = 0; r < rows; r++) {
+          const dy = Math.max(0, Math.abs((r + 0.5) * line - by) - bh);
+          for (let c = 0; c < cols; c++, i++) {
+            const dx = Math.max(0, Math.abs((c + 0.5) * cw - bx) - bw);
+            const d = any ? Math.sqrt(dx * dx + dy * dy) : Infinity;
+            const jit = hash(i) * 18;
+            keep[i] = d < jit ? 0 : d < RIM + jit ? 1 : 2;
+          }
+        }
+      },
+
+      clear() {
+        g.tone.fill(-1);
+      },
+
+      // A character at a cell, unless off screen or in the clearing.
+      put(c, r, ch, tn) {
+        if (c < 0 || c >= g.cols || r < 0 || r >= g.rows) return;
+        const k = r * g.cols + c;
+        const kp = g.keep[k];
+        if (!kp) return;
+        g.code[k] = ch;
+        g.tone[k] = kp === 1 ? rimTones[tn] : tn;
+      },
+
+      paint() {
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, w, h);
+        ctx.font = FONT;
+        ctx.textBaseline = "top";
+        const { cols, rows, code, tone } = g;
+        for (let tn = 0; tn < tones.length; tn++) {
+          ctx.fillStyle = tones[tn];
+          for (let r = 0, i = 0; r < rows; r++) {
+            let any = false;
+            for (let c = 0; c < cols; c++, i++) {
+              if (tone[i] === tn) {
+                buf[c] = code[i];
+                any = true;
+              } else buf[c] = SPACE;
+            }
+            if (any)
+              ctx.fillText(String.fromCharCode.apply(null, buf), 0, r * line);
+          }
+        }
+      },
+    };
+    return g;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Donuts: two big shaded tori spinning in ASCII on the dark backdrop, in
+  // opposite corners, over a sparse field of twinkling dots, around the
+  // clearing for the page content.
+  // ---------------------------------------------------------------------------
+  function Donuts() {
+    const RAMP = ".,-~:;=!*#$@"; // by luminance, dark to bright
+    const grid = AsciiGrid({
+      fontPx: 15,
+      line: 17,
+      tones: [
+        "rgba(200, 210, 235, 0.13)",
+        "rgba(200, 210, 235, 0.26)",
+        "rgba(200, 210, 235, 0.42)",
+        "rgba(220, 228, 250, 0.62)",
+      ],
+      rimTones: [0, 0, 0, 1],
+    });
+    // Torus: tube radius R1 around a ring of radius R2, viewed from K2 away.
+    const R1 = 1,
+      R2 = 2,
+      K2 = 5;
+
+    let zbuf, // per cell: 1/z of the nearest torus point this frame
+      stars, // cell indices of the background dots
+      starPhase,
+      tori = [];
+
+    // A torus, placed in CSS pixels, with its sin/cos tables sized so the
+    // sampling leaves no holes at that size.
+    function torus(x, y, rad, spinA, spinB, phase) {
+      const { cw, line } = grid;
+      const nP = Math.ceil(((TAU * rad) / cw) * 1.3);
+      const nT = Math.ceil(((TAU * rad) / 3 / cw) * 1.6);
+      const tab = (n, f) =>
+        Float32Array.from({ length: n }, (_, i) => f((i / n) * TAU));
+      return {
+        col: x / cw,
+        row: y / line,
+        // Projection scale so the outer edge lands about `rad` px out.
+        kx: (rad * K2) / (R1 + R2) / cw,
+        ky: (rad * K2) / (R1 + R2) / line,
+        spinA,
+        spinB,
+        phase,
+        cosP: tab(nP, Math.cos),
+        sinP: tab(nP, Math.sin),
+        cosT: tab(nT, Math.cos),
+        sinT: tab(nT, Math.sin),
+      };
+    }
+
+    function drawTorus(d, t) {
+      const A = d.phase + t * d.spinA,
+        B = d.phase * 0.7 + t * d.spinB;
+      const cA = Math.cos(A),
+        sA = Math.sin(A),
+        cB = Math.cos(B),
+        sB = Math.sin(B);
+      const { cosP, sinP, cosT, sinT, col, row, kx, ky } = d;
+      const { cols, rows, keep, code, tone } = grid;
+      for (let j = 0; j < cosT.length; j++) {
+        const ct = cosT[j],
+          st = sinT[j];
+        const cx = R2 + R1 * ct,
+          cy = R1 * st;
+        for (let i = 0; i < cosP.length; i++) {
+          const cp = cosP[i],
+            sp = sinP[i];
+          const ooz = 1 / (K2 + cA * cx * sp + cy * sA);
+          const xp =
+            (col + kx * ooz * (cx * (cB * cp + sA * sB * sp) - cy * cA * sB)) |
+            0;
+          if (xp < 0 || xp >= cols) continue;
+          const yp =
+            (row - ky * ooz * (cx * (sB * cp - sA * cB * sp) + cy * cA * cB)) |
+            0;
+          if (yp < 0 || yp >= rows) continue;
+          const k = yp * cols + xp;
+          if (ooz <= zbuf[k] || !keep[k]) continue;
+          zbuf[k] = ooz;
+          const L =
+            cp * ct * sB -
+            cA * ct * sp -
+            sA * st +
+            cB * (cA * st - ct * sA * sp);
+          // L is in -√2..√2; the unlit side still shows as dots.
+          const g = L > 0 ? Math.min((L * 8) | 0, RAMP.length - 1) : 0;
+          code[k] = RAMP.charCodeAt(g);
+          const tn = g < 3 ? 0 : g < 6 ? 1 : g < 9 ? 2 : 3;
+          tone[k] = keep[k] === 1 ? Math.max(0, tn - 2) : tn;
+        }
+      }
+    }
+
+    return {
+      fps: 24,
+      fitsContent: true,
+
+      resize(w, h) {
+        grid.fit(w, h);
+        const { cols, rows, keep } = grid;
+        zbuf = new Float32Array(cols * rows);
+        const list = [];
+        for (let i = 0; i < keep.length; i++)
+          if (keep[i] && hash(i + 7919) < 0.02) list.push(i);
+        stars = Uint32Array.from(list);
+        starPhase = Float32Array.from(list, (i) => hash(i + 104729) * TAU);
+
+        // Two tori in opposite corners, partly off screen, where the space
+        // around the content is. The clearing cuts off any part that would
+        // reach under it.
+        const rad = Math.min(h * 0.32, w * 0.24);
+        tori = [
+          torus(w * 0.09, h * 0.12, rad, 0.31, 0.17, 0),
+          torus(w * 0.91, h * 0.88, rad * 0.85, -0.23, 0.29, 2.1),
+        ];
+      },
+
+      draw(t) {
+        grid.clear();
+        zbuf.fill(0);
+        const { code, tone } = grid;
+        for (let s = 0; s < stars.length; s++) {
+          const v = Math.sin(t * 0.8 + starPhase[s]);
+          if (v < -0.2) continue;
+          const k = stars[s];
+          code[k] = v > 0.85 ? 43 : v > 0.4 ? 46 : 96; // + . `
+          tone[k] = 0;
+        }
+        for (let i = 0; i < tori.length; i++) drawTorus(tori[i], t);
+        grid.paint();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Fishes: an ASCII aquarium around the clearing for the page content.
+  // Fish swim across in lanes above and below the content (anywhere, behind
+  // the clearing, when it leaves no room), bubbles rise, and seaweed sways
+  // along the bottom.
+  // ---------------------------------------------------------------------------
+  function Fishes() {
+    const grid = AsciiGrid({
+      fontPx: 15,
+      line: 17,
+      tones: [
+        "rgba(170, 215, 235, 0.28)", // bubbles
+        "rgba(120, 200, 150, 0.36)", // seaweed
+        "rgba(170, 215, 235, 0.68)", // fish
+        "rgba(225, 240, 250, 0.78)", // pale fish
+        "rgba(255, 170, 110, 0.78)", // orange fish
+      ],
+      rimTones: [0, 0, 0, 0, 0],
+    });
+    // Facing right; the left-facing copies are mirrored.
+    const SPRITES = [
+      ["><>"],
+      ["><('>"],
+      ["><(('>"],
+      ["><((('>"],
+      ["  __", "><_'>"],
+      ["  .--.", "><  o )", "  `--'"],
+    ];
+    const FLIP = {
+      "<": ">",
+      ">": "<",
+      "(": ")",
+      ")": "(",
+      "/": "\\",
+      "\\": "/",
+    };
+    const codes = (s) => Uint16Array.from(s, (ch) => ch.charCodeAt(0));
+    // [sprite][0 = right, 1 = left] → array of rows of char codes.
+    const ART = SPRITES.map((rowsOf) => {
+      const width = Math.max(...rowsOf.map((l) => l.length));
+      const left = rowsOf.map((l) =>
+        [...l.padEnd(width)]
+          .toReversed()
+          .map((ch) => FLIP[ch] || ch)
+          .join(""),
+      );
+      return [rowsOf.map(codes), left.map(codes)];
+    });
+    const WIDTH = SPRITES.map((r) => Math.max(...r.map((l) => l.length)));
+    const BUBBLES = 36;
+    const DOT = 46,
+      SMALL = 111,
+      BIG = 79; // . o O
+
+    let free, // per row: 1 when a fish lane may use it
+      lanes = [], // rows usable as the top of a one-row fish
+      fish = [],
+      bubbles = null, // x, y (cells), speed (rows/s), phase: 4 per bubble
+      weed = []; // [column, height, phase]
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // A lane where all of the sprite's rows are free, or any row if none is.
+    function laneFor(s) {
+      const tall = ART[s][0].length;
+      for (let tries = 0; tries < 12 && lanes.length; tries++) {
+        const r = lanes[(Math.random() * lanes.length) | 0];
+        let ok = r + tall <= grid.rows;
+        for (let k = 1; ok && k < tall; k++) ok = free[r + k] === 1;
+        if (ok) return r;
+      }
+      return (Math.random() * Math.max(1, grid.rows - tall)) | 0;
+    }
+
+    function spawn(f, anywhere) {
+      f.s = (Math.random() * SPRITES.length) | 0;
+      f.dir = Math.random() < 0.5 ? 1 : -1;
+      // Bigger fish swim slower.
+      f.speed = rand(7, 12) / Math.sqrt(WIDTH[f.s]) + rand(0, 1.5);
+      f.tn = 2 + ((Math.random() * 3) | 0);
+      f.row = laneFor(f.s);
+      f.x = anywhere
+        ? rand(-WIDTH[f.s], grid.cols)
+        : f.dir > 0
+          ? -WIDTH[f.s] - rand(0, 20)
+          : grid.cols + rand(0, 20);
+    }
+
+    function laneOk(f) {
+      const tall = ART[f.s][0].length;
+      if (f.row + tall > grid.rows) return false;
+      if (!lanes.length) return true;
+      for (let k = 0; k < tall; k++) if (!free[f.row + k]) return false;
+      return true;
+    }
+
+    return {
+      fps: 20,
+      fitsContent: true,
+
+      resize(w, h) {
+        grid.fit(w, h);
+        const { cols, rows, line, box } = grid;
+
+        // Rows clear of the content box, rim included, across the whole
+        // width.
+        free = new Uint8Array(rows);
+        lanes = [];
+        for (let r = 0; r < rows; r++) {
+          const top = r * line;
+          if (!box || top + line <= box.y0 || top >= box.y1) {
+            free[r] = 1;
+            lanes.push(r);
+          }
+        }
+        // Too few free rows to swim in: fish pass behind the clearing.
+        if (lanes.length < 3) {
+          free.fill(1);
+          lanes = [];
+        }
+
+        // Keep the fish already swimming (a re-fit shouldn't make them
+        // jump), moving only those whose lane is gone.
+        const want = Math.round(
+          Math.min(22, Math.max(5, ((lanes.length || rows) * cols) / 400)),
+        );
+        const first = !fish.length;
+        while (fish.length < want) {
+          const f = {};
+          spawn(f, true);
+          fish.push(f);
+        }
+        fish.length = want;
+        if (!first) for (const f of fish) if (!laneOk(f)) f.row = laneFor(f.s);
+
+        if (!bubbles) {
+          bubbles = new Float32Array(BUBBLES * 4);
+          for (let i = 0; i < BUBBLES; i++) {
+            bubbles[i * 4] = rand(0, cols);
+            bubbles[i * 4 + 1] = rand(0, rows);
+            bubbles[i * 4 + 2] = rand(1.5, 4);
+            bubbles[i * 4 + 3] = rand(0, TAU);
+          }
+        }
+
+        // Seaweed every 6–16 columns, taller with more room below the box.
+        const room = box ? Math.max(0, rows - Math.ceil(box.y1 / line)) : rows;
+        const maxH = Math.max(3, Math.min(10, room - 1));
+        weed = [];
+        for (let c = 2, k = 0; c < cols - 1; k++) {
+          weed.push([
+            c,
+            2 + Math.round(hash(k + 31) * (maxH - 2)),
+            hash(k) * TAU,
+          ]);
+          c += 6 + Math.round(hash(k + 77) * 10);
+        }
+      },
+
+      draw(t, dt) {
+        grid.clear();
+        const { cols, rows } = grid;
+
+        for (let i = 0; i < BUBBLES; i++) {
+          const o = i * 4;
+          let y = (bubbles[o + 1] -= bubbles[o + 2] * dt);
+          if (y < -1) {
+            y = bubbles[o + 1] = rows + rand(0, 6);
+            bubbles[o] = rand(0, cols);
+          }
+          const x = Math.round(bubbles[o] + Math.sin(t * 2 + bubbles[o + 3]));
+          // Bubbles grow as they rise.
+          const ch = y < rows * 0.35 ? BIG : y < rows * 0.7 ? SMALL : DOT;
+          grid.put(x, y | 0, ch, 0);
+        }
+
+        for (let i = 0; i < weed.length; i++) {
+          const [c, tall, ph] = weed[i];
+          for (let k = 0; k < tall; k++) {
+            const s = Math.sin(t * 1.1 + ph - k * 0.55);
+            // The tip sways further than the root.
+            const dx = Math.round(s * Math.min(1, k * 0.25));
+            grid.put(c + dx, rows - 1 - k, s > 0 ? 41 : 40, 1); // ) (
+          }
+        }
+
+        for (let i = 0; i < fish.length; i++) {
+          const f = fish[i];
+          f.x += f.dir * f.speed * dt;
+          if (f.x > cols + 2 || f.x < -WIDTH[f.s] - 2) spawn(f, false);
+          const art = ART[f.s][f.dir > 0 ? 0 : 1];
+          const x = Math.round(f.x);
+          for (let r = 0; r < art.length; r++) {
+            const lineCodes = art[r];
+            for (let c = 0; c < lineCodes.length; c++)
+              if (lineCodes[c] !== 32)
+                grid.put(x + c, f.row + r, lineCodes[c], f.tn);
+          }
+        }
+
+        grid.paint();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Big fish: large fish modeled in 3D and shaded in ASCII like the Donuts,
+  // swimming through the space above and below the page content. Each is a
+  // flattened body of revolution with a forked tail and two fins, sampled as
+  // points; it undulates as it swims and turns toward and away from the
+  // viewer, so its shading shifts. A few bubbles rise around them.
+  // ---------------------------------------------------------------------------
+  function BigFish() {
+    const RAMP = ".,-~:;=!*#$@"; // by luminance, dark to bright
+    const LAST = RAMP.length - 1;
+    const RAMPC = Uint16Array.from(RAMP, (ch) => ch.charCodeAt(0));
+    const grid = AsciiGrid({
+      fontPx: 15,
+      line: 17,
+      tones: [
+        // cool fish, dark to bright
+        "rgba(185, 215, 240, 0.14)",
+        "rgba(185, 215, 240, 0.28)",
+        "rgba(185, 215, 240, 0.45)",
+        "rgba(215, 235, 250, 0.66)",
+        // warm fish
+        "rgba(255, 170, 110, 0.16)",
+        "rgba(255, 170, 110, 0.32)",
+        "rgba(255, 175, 115, 0.5)",
+        "rgba(255, 205, 160, 0.72)",
+      ],
+      rimTones: [0, 0, 0, 1, 4, 4, 4, 5],
+    });
+    const D = 4; // camera distance, in fish half-lengths
+    const WIDE = 0.5; // body width over height: fish are flat
+    const BUBBLES = 28;
+    const EYE = 79; // O
+
+    // Body radius along the fish, u = 0 at the nose to 1 at the tail.
+    const radius = (u) =>
+      0.48 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(u, 1), 0.65)), 0.85);
+
+    // Sample points in fish space (x from +1 at the nose to -1 at the tail,
+    // y up, z away from the viewer), with normals, and u for the swimming wave.
+    // `step` is the spacing in fish units that leaves no holes on screen.
+    // The last value is 0 on the body, or the shading factor of a fin.
+    function model(step) {
+      const P = [];
+      const add = (x, y, z, nx, ny, nz, u, fin) => {
+        const l = Math.hypot(nx, ny, nz) || 1;
+        P.push(x, y, z, nx / l, ny / l, nz / l, u, fin);
+      };
+      const nU = Math.ceil(2 / step);
+      for (let i = 0; i <= nU; i++) {
+        const u = i / nU,
+          r = radius(u);
+        const dr = (radius(u + 0.01) - radius(Math.max(0, u - 0.01))) / 0.02;
+        const nV = Math.max(6, Math.ceil((TAU * r) / step));
+        for (let j = 0; j < nV; j++) {
+          const v = (j / nV) * TAU,
+            c = Math.cos(v),
+            s = Math.sin(v);
+          add(1 - 2 * u, r * c, r * WIDE * s, dr / 2, c, s / WIDE, u, 0);
+        }
+      }
+      // Forked tail fin, fanning out behind the tail.
+      const nS = Math.ceil(0.45 / step),
+        nT = Math.ceil(1 / step);
+      for (let i = 0; i <= nS; i++) {
+        const s = i / nS;
+        for (let j = -nT; j <= nT; j++) {
+          const t = j / nT;
+          // Ribs fanning out from the base shade the fin in stripes.
+          add(
+            -0.96 - s * 0.45 * (0.35 + 0.65 * Math.abs(t)),
+            t * (0.05 + s * 0.45),
+            0,
+            0,
+            0,
+            1,
+            1 + s * 0.3,
+            0.55 + 0.4 * (0.5 + 0.5 * Math.cos(t * Math.PI * 5)),
+          );
+        }
+      }
+      // Dorsal fin on top, swept back, and a small one underneath.
+      const fin = (u0, u1, height, sign) => {
+        const nA = Math.ceil((2 * (u1 - u0)) / step),
+          nB = Math.ceil(height / step);
+        for (let i = 0; i <= nA; i++) {
+          const a = i / nA,
+            u = u0 + a * (u1 - u0);
+          const f =
+            height * Math.pow(Math.sin(Math.PI * a), 0.8) * (1 - 0.4 * a);
+          for (let j = 1; j <= nB; j++) {
+            const y = radius(u) * 0.95 + (j / nB) * f;
+            const rib = 0.55 + 0.4 * (0.5 + 0.5 * Math.cos(a * Math.PI * 7));
+            add(1 - 2 * u - (j / nB) * f * 0.6, sign * y, 0, 0, 0, 1, u, rib);
+          }
+        }
+      };
+      fin(0.3, 0.62, 0.24, 1);
+      fin(0.6, 0.78, 0.1, -1);
+      return Float32Array.from(P);
+    }
+
+    let fish = [],
+      bands = [], // [top, bottom] in px of the open space to swim in
+      zbuf,
+      bubbles = null; // x, y (cells), speed (rows/s), phase: 4 per bubble
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // Size and lane for a fish from its band; rebuilds its points if its
+    // size changed.
+    function place(f) {
+      const [top, bottom] = bands[f.band % bands.length];
+      const room = bottom - top;
+      const len =
+        Math.max(200, Math.min(520, grid.cols * grid.cw * 0.42, room * 1.5)) *
+        f.scale;
+      f.y = (top + bottom) / 2;
+      if (f.len !== len) {
+        f.len = len;
+        f.pts = model(((grid.cw * 2) / len) * 0.6);
+      }
+    }
+
+    function enter(f, anywhere) {
+      const w = grid.cols * grid.cw;
+      f.dir = Math.random() < 0.5 ? 1 : -1;
+      f.speed = rand(0.08, 0.14); // body lengths per second
+      f.phase = rand(0, TAU);
+      f.x = anywhere
+        ? rand(0.1, 0.9) * w
+        : f.dir > 0
+          ? -f.len * 0.7
+          : w + f.len * 0.7;
+    }
+
+    function drawFish(f, t) {
+      const { cols, rows, cw, line, keep, code, tone } = grid;
+      const base = f.warm ? 4 : 0;
+      // Heading, with a slow turn toward and away from the viewer, and a
+      // little pitch.
+      const yaw =
+        (f.dir > 0 ? 0 : Math.PI) + Math.sin(t * 0.35 + f.phase) * 0.55;
+      const pitch = Math.sin(t * 0.27 + f.phase * 1.3) * 0.12;
+      const cy = Math.cos(yaw),
+        sy = Math.sin(yaw),
+        cp = Math.cos(pitch),
+        sp = Math.sin(pitch);
+      const k = (f.len * D) / 2;
+      const kx = k / cw,
+        ky = k / line,
+        col = f.x / cw,
+        row = f.y / line;
+      const beat = t * 3.2 + f.phase;
+      const pts = f.pts;
+      for (let i = 0; i < pts.length; i += 8) {
+        const u = pts[i + 6];
+        // Swimming wave: grows toward the tail.
+        const sway = Math.sin(beat - u * 3) * 0.16 * u * u;
+        let x = pts[i],
+          y = pts[i + 1],
+          z = pts[i + 2] + sway;
+        let nx = pts[i + 3],
+          ny = pts[i + 4],
+          nz = pts[i + 5];
+        // Pitch (around z), then yaw (around y).
+        let x1 = x * cp - y * sp;
+        y = x * sp + y * cp;
+        x = x1 * cy + z * sy;
+        z = -x1 * sy + z * cy;
+        x1 = nx * cp - ny * sp;
+        ny = nx * sp + ny * cp;
+        nx = x1 * cy + nz * sy;
+        nz = -x1 * sy + nz * cy;
+        const ooz = 1 / (D + z);
+        const xp = (col + kx * ooz * x) | 0;
+        if (xp < 0 || xp >= cols) continue;
+        const yp = (row - ky * ooz * y) | 0;
+        if (yp < 0 || yp >= rows) continue;
+        const c = yp * cols + xp;
+        if (ooz <= zbuf[c] || !keep[c]) continue;
+        zbuf[c] = ooz;
+        // Light from above and in front, as on the Donuts; fins are thin,
+        // so they catch it on either side.
+        let L = (ny - nz) * Math.SQRT1_2;
+        const rib = pts[i + 7];
+        if (rib) L = Math.abs(L) * rib;
+        const g = L > 0 ? Math.min((L * (LAST + 1)) | 0, LAST) : 0;
+        code[c] = RAMPC[g];
+        const tn = g < 3 ? 0 : g < 6 ? 1 : g < 9 ? 2 : 3;
+        tone[c] = keep[c] === 1 ? grid.rim[base + tn] : base + tn;
+      }
+      // The eye on the side facing the viewer, where the body is in front.
+      const ex = 0.72,
+        ey = 0.07,
+        ez = radius(0.14) * WIDE;
+      for (const side of [1, -1]) {
+        let x = ex * cp - ey * sp;
+        const y = ex * sp + ey * cp;
+        const z0 = ez * side;
+        const z = -x * sy + z0 * cy;
+        x = x * cy + z0 * sy;
+        const ooz = 1 / (D + z);
+        const xp = (col + kx * ooz * x) | 0,
+          yp = (row - ky * ooz * y) | 0;
+        if (xp < 0 || xp >= cols || yp < 0 || yp >= rows) continue;
+        const c = yp * cols + xp;
+        if (keep[c] === 2 && ooz >= zbuf[c] * 0.995) {
+          code[c] = EYE;
+          tone[c] = base + 3;
+        }
+      }
+    }
+
+    return {
+      fps: 24,
+      fitsContent: true,
+
+      resize(w, h) {
+        grid.fit(w, h);
+        const { cols, rows, box } = grid;
+        zbuf = new Float32Array(cols * rows);
+
+        // The open space above and below the content, larger one first;
+        // with nothing shown, the top and bottom halves.
+        bands = box
+          ? [
+              [0, Math.max(0, box.y0)],
+              [Math.min(h, box.y1), h],
+            ]
+          : [
+              [0, h / 2],
+              [h / 2, h],
+            ];
+        bands.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+
+        // One fish per band and a smaller one sharing the larger band. A
+        // re-fit keeps them swimming where they are.
+        if (!fish.length) {
+          fish = [
+            { band: 0, scale: 1, warm: false },
+            { band: 1, scale: 0.9, warm: true },
+            { band: 0, scale: 0.6, warm: false },
+          ];
+          for (const f of fish) {
+            place(f);
+            enter(f, true);
+          }
+        } else for (const f of fish) place(f);
+
+        if (!bubbles) {
+          bubbles = new Float32Array(BUBBLES * 4);
+          for (let i = 0; i < BUBBLES; i++) {
+            bubbles[i * 4] = rand(0, cols);
+            bubbles[i * 4 + 1] = rand(0, rows);
+            bubbles[i * 4 + 2] = rand(1, 3);
+            bubbles[i * 4 + 3] = rand(0, TAU);
+          }
+        }
+      },
+
+      draw(t, dt) {
+        grid.clear();
+        zbuf.fill(0);
+        const { cols, rows, cw } = grid;
+        const w = cols * cw;
+
+        for (let i = 0; i < BUBBLES; i++) {
+          const o = i * 4;
+          let y = (bubbles[o + 1] -= bubbles[o + 2] * dt);
+          if (y < -1) {
+            y = bubbles[o + 1] = rows + rand(0, 6);
+            bubbles[o] = rand(0, cols);
+          }
+          const x = Math.round(bubbles[o] + Math.sin(t * 1.6 + bubbles[o + 3]));
+          grid.put(x, y | 0, y < rows * 0.4 ? 111 : 46, 0); // o .
+        }
+
+        for (const f of fish) {
+          f.x += f.dir * f.speed * f.len * dt;
+          if (f.dir > 0 ? f.x > w + f.len * 0.8 : f.x < -f.len * 0.8)
+            enter(f, false);
+          drawFish(f, t);
+        }
+
+        grid.paint();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Blocks (after omarchy.org): a grid of square pixels in shades of green,
   // dense toward the edges and clear in the middle, flickering on and off as
   // slow waves and per-cell twinkles cross a threshold.
@@ -2076,6 +2831,9 @@
     ascii: Ascii,
     "ascii-dark": () => Ascii(true),
     blocks: Blocks,
+    donuts: Donuts,
+    fishes: Fishes,
+    bigfish: BigFish,
     plain: Plain,
   };
 
@@ -2149,6 +2907,19 @@
     },
     { passive: true },
   );
+
+  // Scenes that keep clear of the page content (fitsContent) re-fit when it
+  // changes size: tiles added or removed, a section shown or hidden.
+  const refit = new ResizeObserver(() => {
+    if (!scene?.fitsContent) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      size();
+      render(0);
+    }, 100);
+  });
+  for (const el of document.querySelectorAll("main.stack > *"))
+    refit.observe(el);
 
   document.addEventListener("visibilitychange", () => {
     document.hidden ? stop() : start();
