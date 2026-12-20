@@ -1715,6 +1715,83 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Fish model shared by Big fish and Sea life.
+  // ---------------------------------------------------------------------------
+  const FISH_WIDE = 0.5; // body width over height: fish are flat
+
+  // Body radius along the fish, u = 0 at the nose to 1 at the tail.
+  const fishRadius = (u) =>
+    0.48 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(u, 1), 0.65)), 0.85);
+
+  // Sample points in fish space (x from +1 at the nose to -1 at the tail,
+  // y up, z away from the viewer), with normals, and u for the swimming wave.
+  // `step` is the spacing in fish units that leaves no holes on screen.
+  // The last value is 0 on the body, or the shading factor of a fin. Each
+  // point goes to add(x, y, z, nx, ny, nz, u, fin); normals are not unit length.
+  function fishModel(step, add) {
+    const nU = Math.ceil(2 / step);
+    for (let i = 0; i <= nU; i++) {
+      const u = i / nU,
+        r = fishRadius(u);
+      const dr =
+        (fishRadius(u + 0.01) - fishRadius(Math.max(0, u - 0.01))) / 0.02;
+      const nV = Math.max(6, Math.ceil((TAU * r) / step));
+      for (let j = 0; j < nV; j++) {
+        const v = (j / nV) * TAU,
+          c = Math.cos(v),
+          s = Math.sin(v);
+        add(
+          1 - 2 * u,
+          r * c,
+          r * FISH_WIDE * s,
+          dr / 2,
+          c,
+          s / FISH_WIDE,
+          u,
+          0,
+        );
+      }
+    }
+    // Forked tail fin, fanning out behind the tail.
+    const nS = Math.ceil(0.45 / step),
+      nT = Math.ceil(1 / step);
+    for (let i = 0; i <= nS; i++) {
+      const s = i / nS;
+      for (let j = -nT; j <= nT; j++) {
+        const t = j / nT;
+        // Ribs fanning out from the base shade the fin in stripes.
+        add(
+          -0.96 - s * 0.45 * (0.35 + 0.65 * Math.abs(t)),
+          t * (0.05 + s * 0.45),
+          0,
+          0,
+          0,
+          1,
+          1 + s * 0.3,
+          0.55 + 0.4 * (0.5 + 0.5 * Math.cos(t * Math.PI * 5)),
+        );
+      }
+    }
+    // Dorsal fin on top, swept back, and a small one underneath.
+    const fin = (u0, u1, height, sign) => {
+      const nA = Math.ceil((2 * (u1 - u0)) / step),
+        nB = Math.ceil(height / step);
+      for (let i = 0; i <= nA; i++) {
+        const a = i / nA,
+          u = u0 + a * (u1 - u0);
+        const f = height * Math.pow(Math.sin(Math.PI * a), 0.8) * (1 - 0.4 * a);
+        for (let j = 1; j <= nB; j++) {
+          const y = fishRadius(u) * 0.95 + (j / nB) * f;
+          const rib = 0.55 + 0.4 * (0.5 + 0.5 * Math.cos(a * Math.PI * 7));
+          add(1 - 2 * u - (j / nB) * f * 0.6, sign * y, 0, 0, 0, 1, u, rib);
+        }
+      }
+    };
+    fin(0.3, 0.62, 0.24, 1);
+    fin(0.6, 0.78, 0.1, -1);
+  }
+
+  // ---------------------------------------------------------------------------
   // Big fish: large fish modeled in 3D and shaded in ASCII like the Donuts,
   // swimming through the space above and below the page content. Each is a
   // flattened body of revolution with a forked tail and two fins, sampled as
@@ -1743,75 +1820,16 @@
       rimTones: [0, 0, 0, 1, 4, 4, 4, 5],
     });
     const D = 4; // camera distance, in fish half-lengths
-    const WIDE = 0.5; // body width over height: fish are flat
     const BUBBLES = 28;
     const EYE = 79; // O
 
-    // Body radius along the fish, u = 0 at the nose to 1 at the tail.
-    const radius = (u) =>
-      0.48 * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(u, 1), 0.65)), 0.85);
-
-    // Sample points in fish space (x from +1 at the nose to -1 at the tail,
-    // y up, z away from the viewer), with normals, and u for the swimming wave.
-    // `step` is the spacing in fish units that leaves no holes on screen.
-    // The last value is 0 on the body, or the shading factor of a fin.
+    // Points of one fish, with normals normalized, 8 values each.
     function model(step) {
       const P = [];
-      const add = (x, y, z, nx, ny, nz, u, fin) => {
+      fishModel(step, (x, y, z, nx, ny, nz, u, fin) => {
         const l = Math.hypot(nx, ny, nz) || 1;
         P.push(x, y, z, nx / l, ny / l, nz / l, u, fin);
-      };
-      const nU = Math.ceil(2 / step);
-      for (let i = 0; i <= nU; i++) {
-        const u = i / nU,
-          r = radius(u);
-        const dr = (radius(u + 0.01) - radius(Math.max(0, u - 0.01))) / 0.02;
-        const nV = Math.max(6, Math.ceil((TAU * r) / step));
-        for (let j = 0; j < nV; j++) {
-          const v = (j / nV) * TAU,
-            c = Math.cos(v),
-            s = Math.sin(v);
-          add(1 - 2 * u, r * c, r * WIDE * s, dr / 2, c, s / WIDE, u, 0);
-        }
-      }
-      // Forked tail fin, fanning out behind the tail.
-      const nS = Math.ceil(0.45 / step),
-        nT = Math.ceil(1 / step);
-      for (let i = 0; i <= nS; i++) {
-        const s = i / nS;
-        for (let j = -nT; j <= nT; j++) {
-          const t = j / nT;
-          // Ribs fanning out from the base shade the fin in stripes.
-          add(
-            -0.96 - s * 0.45 * (0.35 + 0.65 * Math.abs(t)),
-            t * (0.05 + s * 0.45),
-            0,
-            0,
-            0,
-            1,
-            1 + s * 0.3,
-            0.55 + 0.4 * (0.5 + 0.5 * Math.cos(t * Math.PI * 5)),
-          );
-        }
-      }
-      // Dorsal fin on top, swept back, and a small one underneath.
-      const fin = (u0, u1, height, sign) => {
-        const nA = Math.ceil((2 * (u1 - u0)) / step),
-          nB = Math.ceil(height / step);
-        for (let i = 0; i <= nA; i++) {
-          const a = i / nA,
-            u = u0 + a * (u1 - u0);
-          const f =
-            height * Math.pow(Math.sin(Math.PI * a), 0.8) * (1 - 0.4 * a);
-          for (let j = 1; j <= nB; j++) {
-            const y = radius(u) * 0.95 + (j / nB) * f;
-            const rib = 0.55 + 0.4 * (0.5 + 0.5 * Math.cos(a * Math.PI * 7));
-            add(1 - 2 * u - (j / nB) * f * 0.6, sign * y, 0, 0, 0, 1, u, rib);
-          }
-        }
-      };
-      fin(0.3, 0.62, 0.24, 1);
-      fin(0.6, 0.78, 0.1, -1);
+      });
       return Float32Array.from(P);
     }
 
@@ -1908,7 +1926,7 @@
       // The eye on the side facing the viewer, where the body is in front.
       const ex = 0.72,
         ey = 0.07,
-        ez = radius(0.14) * WIDE;
+        ez = fishRadius(0.14) * FISH_WIDE;
       for (const side of [1, -1]) {
         let x = ex * cp - ey * sp;
         const y = ex * sp + ey * cp;
@@ -1996,6 +2014,679 @@
           if (f.dir > 0 ? f.x > w + f.len * 0.8 : f.x < -f.len * 0.8)
             enter(f, false);
           drawFish(f, t);
+        }
+
+        grid.paint();
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Sea life: Big fish joined by manta rays, sea turtles and jellyfish, all
+  // modeled in 3D and shaded in ASCII the same way, over rising bubbles and
+  // a fringe of seaweed. Rays and turtles swim flat and are seen a little
+  // from above; jellies pulse along, trailing their tentacles. When one
+  // creature leaves, the kind least on screen enters, so the cast changes.
+  // ---------------------------------------------------------------------------
+  function SeaLife() {
+    const RAMP = ".,-~:;=!*#$@"; // by luminance, dark to bright
+    const LAST = RAMP.length - 1;
+    const RAMPC = Uint16Array.from(RAMP, (ch) => ch.charCodeAt(0));
+    // Four tones per palette, dark to bright.
+    const COOL = 0,
+      WARM = 4,
+      VIOLET = 8,
+      GREEN = 12;
+    const grid = AsciiGrid({
+      // Small characters, so the creatures are drawn in fine detail.
+      fontPx: 10,
+      line: 11,
+      tones: [
+        "rgba(185, 215, 240, 0.14)",
+        "rgba(185, 215, 240, 0.28)",
+        "rgba(185, 215, 240, 0.45)",
+        "rgba(215, 235, 250, 0.66)",
+        "rgba(255, 170, 110, 0.16)",
+        "rgba(255, 170, 110, 0.32)",
+        "rgba(255, 175, 115, 0.5)",
+        "rgba(255, 205, 160, 0.72)",
+        // jellies are see-through: a little fainter
+        "rgba(215, 165, 255, 0.13)",
+        "rgba(215, 165, 255, 0.26)",
+        "rgba(225, 180, 255, 0.42)",
+        "rgba(240, 215, 255, 0.62)",
+        "rgba(140, 210, 150, 0.15)",
+        "rgba(140, 210, 150, 0.3)",
+        "rgba(150, 220, 160, 0.47)",
+        "rgba(200, 240, 190, 0.68)",
+      ],
+      rimTones: [0, 0, 0, 1, 4, 4, 4, 5, 8, 8, 8, 9, 12, 12, 12, 13],
+    });
+    const D = 5; // camera distance, in model half-lengths
+    const STRIDE = 9; // x, y, z, nx, ny, nz, u, shading, part
+    const BUBBLES = 44;
+    const EYE = 79; // O
+    const FISH = 0,
+      RAY = 1,
+      TURTLE = 2,
+      JELLY = 3;
+    // Which part of a creature a point is on, for how it moves.
+    const BODY = 0,
+      FRONT = 1, // turtle flippers
+      REAR = 2,
+      STRAND = 3, // jelly tentacles and arms
+      TAIL = 4; // ray tail
+    // Length relative to a fish's, so each kind fills a band about as much.
+    const SIZE = [1, 0.5, 0.7, 0.72];
+    // How far each kind reaches above and below its center, in half-lengths.
+    const REACH = [0.75, 0.75, 1, 1, 0.8, 0.8, 1, 1.4];
+    // Speed range in body lengths per second.
+    const SPEED = [0.08, 0.14, 0.06, 0.1, 0.05, 0.08, 0.04, 0.06];
+    // An eye on each side, in model space, z for the near one (mirrored).
+    const EYES = [
+      [0.72, 0.07, fishRadius(0.14) * FISH_WIDE],
+      null,
+      [0.8, 0.04, 0.1],
+      null,
+    ];
+
+    // Sample points of a creature, STRIDE values each. In the shading slot,
+    // 0 shades by the light, a negative value scales that (patterns), and a
+    // positive one marks a thin surface lit from either side, scaled by it.
+    // x runs from the tail to the head (+), y is up, z away from the viewer.
+    function model(kind, step) {
+      const P = [];
+      let part = BODY;
+      const add = (x, y, z, nx, ny, nz, u, m) => {
+        const l = Math.hypot(nx, ny, nz) || 1;
+        P.push(x, y, z, nx / l, ny / l, nz / l, u, m, part);
+      };
+
+      if (kind === FISH) fishModel(step, add);
+      else if (kind === RAY) {
+        // Wings: half-span along the body, widest ahead of the middle, over a
+        // thin body that tapers to the wing tips. u is the signed span.
+        const span = (a) =>
+          0.22 + 1.28 * Math.pow(Math.sin(Math.PI * Math.pow(a, 0.7)), 1.3);
+        const nX = Math.ceil(1.4 / step);
+        for (let i = 0; i <= nX; i++) {
+          const a = i / nX,
+            x = 0.7 - 1.4 * a,
+            s = span(a),
+            nZ = Math.ceil((2 * s) / step);
+          for (let j = 0; j <= nZ; j++) {
+            const z = -s + (2 * s * j) / nZ,
+              q = Math.min(1, (z / s) ** 2);
+            const T = 0.16 * Math.pow(1 - q, 1.5);
+            const dT = (-0.48 * Math.sqrt(1 - q) * z) / (s * s);
+            // Brighter along the back, darker toward the tips.
+            const m = 0.4 + 0.45 * (1 - q);
+            add(x, T, z, 0, 1, -dT, z / 1.5, -m);
+            add(x, -0.6 * T, z, 0, -1, -0.6 * dT, z / 1.5, -0.8 * m);
+          }
+        }
+        // Two horn-like flaps in front of the head.
+        const nH = Math.ceil(0.2 / step),
+          nW = Math.ceil(0.08 / step);
+        for (const side of [1, -1])
+          for (let i = 0; i <= nH; i++)
+            for (let j = 0; j <= nW; j++) {
+              const a = i / nH;
+              const z = side * (0.12 + (0.08 * j) / nW);
+              add(0.7 + 0.18 * a, -0.03 - 0.06 * a, z, 0, 1, 0, z / 1.5, 0.7);
+            }
+        part = TAIL;
+        const nT = Math.ceil(0.9 / step);
+        for (let i = 0; i <= nT; i++)
+          add(-0.62 - (0.9 * i) / nT, 0, 0, 0, 1, 0, i / nT, 0.55);
+      } else if (kind === TURTLE) {
+        // Shell: the top half of an ellipsoid, grooved between its plates,
+        // over a flat underside.
+        const A = 0.6,
+          B = 0.28,
+          C = 0.5,
+          cx = -0.05;
+        const nP = Math.ceil((Math.PI / 2) * (A / step));
+        for (let i = 0; i <= nP; i++) {
+          const ph = (i / nP) * (Math.PI / 2),
+            sp = Math.sin(ph),
+            cp = Math.cos(ph),
+            nT = Math.max(1, Math.ceil((TAU * sp * A) / step));
+          for (let j = 0; j < nT; j++) {
+            const th = (j / nT) * TAU,
+              ct = Math.cos(th),
+              st = Math.sin(th),
+              x = cx + A * sp * ct,
+              z = C * sp * st;
+            const q = Math.min(
+              Math.abs(Math.sin(x * 8)),
+              Math.abs(Math.sin(z * 8 + x * 4)),
+            );
+            // Darker at the rim of plates around the edge.
+            const m = (0.4 + 0.42 * Math.min(1, q * 3)) * (sp > 0.93 ? 0.7 : 1);
+            add(x, B * cp, z, (sp * ct) / A, cp / B, (sp * st) / C, 0, -m);
+          }
+        }
+        const nX = Math.ceil((2 * A) / step);
+        for (let i = 0; i <= nX; i++) {
+          const x = -A + (2 * A * i) / nX,
+            s = C * Math.sqrt(Math.max(0, 1 - (x / A) ** 2)),
+            nZ = Math.ceil((2 * s) / step);
+          for (let j = 0; j <= nZ; j++)
+            add(cx + x, 0, -s + (2 * s * j) / nZ, 0, -1, 0, 0, -0.6);
+        }
+        // Head: a small ellipsoid poking out in front.
+        const hx = 0.7,
+          hy = 0.03,
+          rx = 0.19,
+          rr = 0.12;
+        const nH = Math.ceil((Math.PI * rx) / step);
+        for (let i = 0; i <= nH; i++) {
+          const ph = (i / nH) * Math.PI,
+            sp = Math.sin(ph),
+            cp = Math.cos(ph),
+            nT = Math.max(1, Math.ceil((TAU * sp * rx) / step));
+          for (let j = 0; j < nT; j++) {
+            const th = (j / nT) * TAU,
+              ct = Math.cos(th),
+              st = Math.sin(th);
+            add(
+              hx + rx * sp * ct,
+              hy + rr * cp,
+              rr * sp * st,
+              (sp * ct) / rx,
+              cp / rr,
+              (sp * st) / rr,
+              0,
+              -0.75,
+            );
+          }
+        }
+        // Flat flippers, from the shoulder out to a pointed tip: long ones in
+        // front, short ones behind.
+        const flipper = (p, sx, sz, tx, tz, wide) => {
+          part = p;
+          const dx = tx - sx,
+            dz = tz - sz,
+            l = Math.hypot(dx, dz),
+            px = dz / l,
+            pz = -dx / l,
+            nS = Math.ceil(l / step),
+            nW = Math.ceil((2 * wide) / step);
+          for (let i = 0; i <= nS; i++) {
+            const a = i / nS,
+              w = wide * Math.pow(Math.sin(Math.PI * (0.15 + 0.85 * a)), 0.7);
+            for (let j = 0; j <= nW; j++) {
+              const t = ((2 * j) / nW - 1) * w;
+              add(
+                sx + dx * a + px * t,
+                0,
+                sz + dz * a + pz * t,
+                0,
+                1,
+                0,
+                0,
+                0.68 - 0.2 * a,
+              );
+            }
+          }
+        };
+        for (const side of [1, -1]) {
+          flipper(FRONT, 0.3, 0.4 * side, -0.2, 1.05 * side, 0.16);
+          flipper(REAR, -0.5, 0.3 * side, -0.85, 0.62 * side, 0.1);
+        }
+      } else {
+        // Bell: a dome curling in a little past its widest, ribbed.
+        const R = 0.55,
+          H = 0.75,
+          cy = 0.45,
+          nP = Math.ceil((1.8 * R) / step);
+        for (let i = 0; i <= nP; i++) {
+          const ph = (i / nP) * 1.8,
+            sp = Math.sin(ph),
+            cp = Math.cos(ph),
+            nT = Math.max(1, Math.ceil((TAU * sp * R) / step));
+          for (let j = 0; j < nT; j++) {
+            const th = (j / nT) * TAU,
+              ct = Math.cos(th),
+              st = Math.sin(th);
+            add(
+              R * sp * ct,
+              cy + H * R * cp,
+              R * sp * st,
+              (sp * ct) / R,
+              cp / (H * R),
+              (sp * st) / R,
+              0,
+              -(0.75 + 0.25 * Math.cos(th * 8)),
+            );
+          }
+        }
+        // Tentacles hanging from the rim, u down along them, and frilly arms
+        // from the middle; thin, so lit from either side and fading out.
+        part = STRAND;
+        const rimY = cy + H * R * Math.cos(1.8),
+          rimR = R * Math.sin(1.8) * 0.95,
+          ds = step * 0.8;
+        for (let k = 0; k < 12; k++) {
+          const th = ((k + 0.3 * hash(k + 5)) / 12) * TAU,
+            len = 1.1 + 0.6 * hash(k + 17),
+            n = Math.ceil(len / ds);
+          for (let i = 0; i <= n; i++) {
+            const u = (len * i) / n;
+            add(
+              rimR * Math.cos(th),
+              rimY - u,
+              rimR * Math.sin(th),
+              0,
+              0,
+              -1,
+              u,
+              1.1 - (0.5 * u) / len,
+            );
+          }
+        }
+        for (let k = 0; k < 4; k++) {
+          const th = (k / 4) * TAU + 0.4,
+            n = Math.ceil(0.9 / ds);
+          for (let i = 0; i <= n; i++) {
+            const u = (0.9 * i) / n,
+              frill = 0.05 * (1 + 0.6 * Math.sin(u * 14));
+            for (const o of [-1, 0, 1]) {
+              const r = 0.1 + o * frill * 0.3;
+              add(
+                r * Math.cos(th) - o * frill * Math.sin(th),
+                rimY + 0.05 - u,
+                r * Math.sin(th) + o * frill * Math.cos(th),
+                0,
+                0,
+                -1,
+                u,
+                0.85 - 0.3 * u,
+              );
+            }
+          }
+        }
+      }
+      return Float32Array.from(P);
+    }
+
+    let cast = [],
+      bands = [], // [top, bottom] in px of the open space to swim in
+      zbuf, // per cell: nearest depth drawn this frame, scaled by creature size
+      bubbles = null, // x, y (cells), speed (rows/s), phase: 4 per bubble
+      weed = []; // [column, height, phase]
+
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    // The kind least on screen besides this creature, preferring a change.
+    function pickKind(f) {
+      const n = [0, 0, 0, 0];
+      for (const o of cast) if (o !== f && o.kind >= 0) n[o.kind]++;
+      if (f.kind >= 0) n[f.kind] += 0.5;
+      let best = Infinity,
+        pick = 0,
+        ties = 0;
+      for (let k = 0; k < 4; k++) {
+        if (n[k] < best) {
+          best = n[k];
+          pick = k;
+          ties = 1;
+        } else if (n[k] === best && Math.random() < 1 / ++ties) pick = k;
+      }
+      return pick;
+    }
+
+    // Size and lane from the creature's band; rebuilds its points if its
+    // size or kind changed.
+    function place(f) {
+      const [top, bottom] = bands[f.band % bands.length];
+      f.room = bottom - top;
+      f.mid = (top + bottom) / 2;
+      // Never taller than the band (above a minimum size).
+      const fit = (1.9 * f.room) / (REACH[f.kind * 2] + REACH[f.kind * 2 + 1]);
+      const len = Math.max(
+        90,
+        Math.min(
+          fit * f.scale,
+          Math.max(
+            200,
+            Math.min(520, grid.cols * grid.cw * 0.42, f.room * 1.5),
+          ) *
+            f.scale *
+            SIZE[f.kind],
+        ),
+      );
+      if (f.len !== len || f.built !== f.kind) {
+        f.len = len;
+        f.built = f.kind;
+        f.pts = model(f.kind, ((grid.cw * 2) / len) * 0.6);
+      }
+    }
+
+    function enter(f, anywhere) {
+      f.kind = pickKind(f);
+      place(f);
+      const w = grid.cols * grid.cw;
+      f.pal =
+        f.kind === TURTLE
+          ? GREEN
+          : f.kind === JELLY
+            ? Math.random() < 0.7
+              ? VIOLET
+              : WARM
+            : f.kind === RAY || Math.random() < 0.5
+              ? COOL
+              : WARM;
+      f.dir = Math.random() < 0.5 ? 1 : -1;
+      f.speed = rand(SPEED[f.kind * 2], SPEED[f.kind * 2 + 1]);
+      f.phase = rand(0, TAU);
+      f.off = rand(-1, 1); // where in its band, vertically
+      f.x = anywhere ? rand(0.1, 0.9) * w : f.dir > 0 ? -f.len : w + f.len;
+    }
+
+    // Orientation as a matrix: spin (around y), bank (x), pitch (z), heading
+    // (y), then a tilt (x) of the whole that shows the creature from above.
+    const M = new Float64Array(9);
+    function turnX(a) {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      for (let j = 0; j < 3; j++) {
+        const y = M[3 + j],
+          z = M[6 + j];
+        M[3 + j] = c * y - s * z;
+        M[6 + j] = s * y + c * z;
+      }
+    }
+    function turnY(a) {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      for (let j = 0; j < 3; j++) {
+        const x = M[j],
+          z = M[6 + j];
+        M[j] = c * x + s * z;
+        M[6 + j] = -s * x + c * z;
+      }
+    }
+    function turnZ(a) {
+      const c = Math.cos(a),
+        s = Math.sin(a);
+      for (let j = 0; j < 3; j++) {
+        const x = M[j],
+          y = M[3 + j];
+        M[j] = c * x - s * y;
+        M[3 + j] = s * x + c * y;
+      }
+    }
+    function orient(spin, bank, pitch, heading, tilt) {
+      M.fill(0);
+      M[0] = M[4] = M[8] = 1;
+      if (spin) turnY(spin);
+      if (bank) turnX(bank);
+      if (pitch) turnZ(pitch);
+      if (heading) turnY(heading);
+      if (tilt) turnX(tilt);
+    }
+
+    function drawCreature(f, t) {
+      const { cols, rows, cw, line, keep, code, tone, rim } = grid;
+      const kind = f.kind,
+        base = f.pal,
+        ph = f.phase,
+        len = f.len;
+      const heading = f.dir > 0 ? 0 : Math.PI;
+      let beat = 0,
+        fs = 0, // front flippers: sine and cosine of their stroke
+        fc = 1,
+        rs = 0, // rear flippers
+        rc = 1,
+        sweep = 0,
+        sr = 1, // jelly bell: radial and vertical scale of its pulse
+        sy = 1,
+        y = f.mid + f.off * f.room * 0.18;
+      if (kind === FISH) {
+        beat = t * 3.2 + ph;
+        orient(
+          0,
+          0,
+          Math.sin(t * 0.27 + ph * 1.3) * 0.12,
+          heading + Math.sin(t * 0.35 + ph) * 0.55,
+          0,
+        );
+      } else if (kind === RAY) {
+        beat = t * 1.4 + ph;
+        y += Math.sin(t * 0.3 + ph) * f.room * 0.08;
+        orient(
+          0,
+          Math.sin(t * 0.25 + ph + 1) * 0.3,
+          Math.sin(t * 0.2 + ph) * 0.08,
+          heading + Math.sin(t * 0.25 + ph) * 0.6,
+          -0.75,
+        );
+      } else if (kind === TURTLE) {
+        beat = t * 1.1 + ph;
+        const a = 0.55 * Math.sin(beat),
+          b = 0.25 * Math.sin(beat + 1);
+        fs = Math.sin(a);
+        fc = Math.cos(a);
+        rs = Math.sin(b);
+        rc = Math.cos(b);
+        sweep = 0.12 * Math.cos(beat);
+        y += Math.sin(t * 0.3 + ph) * f.room * 0.08;
+        orient(
+          0,
+          Math.sin(t * 0.3 + ph) * 0.1,
+          Math.sin(t * 0.22 + ph) * 0.1,
+          heading + Math.sin(t * 0.3 + ph) * 0.45,
+          -0.75,
+        );
+      } else {
+        beat = t * 1.6 + ph;
+        const p = Math.sin(beat);
+        sr = 1 + 0.12 * p;
+        sy = 1 - 0.1 * p;
+        y += Math.sin(t * 0.4 + ph) * f.room * 0.06;
+        orient(
+          t * 0.15 + ph,
+          Math.sin(t * 0.4 + ph) * 0.08,
+          -f.dir * 0.15,
+          0,
+          -0.3,
+        );
+      }
+      // Stay inside the band, or centered in it when it is too small.
+      const lo = f.mid - f.room / 2 + (REACH[kind * 2] * len) / 2,
+        hi = f.mid + f.room / 2 - (REACH[kind * 2 + 1] * len) / 2;
+      y = lo <= hi ? Math.min(Math.max(y, lo), hi) : (lo + hi) / 2;
+      const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = M;
+      const k = (len * D) / 2;
+      const kx = k / cw,
+        ky = k / line,
+        col = f.x / cw,
+        row = y / line;
+      const pts = f.pts;
+      for (let i = 0; i < pts.length; i += STRIDE) {
+        let x = pts[i],
+          py = pts[i + 1],
+          z = pts[i + 2],
+          nx = pts[i + 3],
+          ny = pts[i + 4],
+          nz = pts[i + 5];
+        const u = pts[i + 6],
+          part = pts[i + 8];
+        if (kind === FISH) {
+          // Swimming wave: grows toward the tail.
+          z += Math.sin(beat - u * 3) * 0.16 * u * u;
+        } else if (kind === RAY) {
+          if (part === BODY) {
+            // Wingbeat, lagging toward the tips.
+            const f2 = 0.4 * Math.sin(beat - (u < 0 ? -u : u) * 2);
+            py += f2 * u * u;
+            nz -= ((f2 * 2 * u) / 1.5) * ny;
+          } else z += Math.sin(beat - u * 4) * 0.06 * u;
+        } else if (kind === TURTLE) {
+          if (part !== BODY) {
+            // Flippers stroke up and down around the shoulder.
+            const front = part === FRONT,
+              z0 = front ? 0.4 : 0.3,
+              zs = z > 0 ? z0 : -z0,
+              dz = z - zs,
+              s = (z > 0 ? 1 : -1) * (front ? fs : rs),
+              c = front ? fc : rc;
+            const y1 = py * c + dz * s;
+            z = zs + dz * c - py * s;
+            py = y1;
+            const n1 = ny * c + nz * s;
+            nz = nz * c - ny * s;
+            ny = n1;
+            if (front) x += sweep * (dz < 0 ? -dz : dz);
+          }
+        } else if (part === BODY) {
+          x *= sr;
+          z *= sr;
+          py = 0.45 + (py - 0.45) * sy;
+        } else {
+          // Tentacles follow the rim at the top and trail in waves below.
+          const g = u < 1 ? 1 + (sr - 1) * (1 - u) : 1;
+          const x0 = x;
+          x = x * g + Math.sin(beat * 0.6 - u * 2.5 + z * 4) * 0.12 * u;
+          z = z * g + Math.cos(beat * 0.5 - u * 2 + x0 * 4) * 0.08 * u;
+        }
+        const X = m0 * x + m1 * py + m2 * z,
+          Y = m3 * x + m4 * py + m5 * z,
+          Z = m6 * x + m7 * py + m8 * z;
+        const ooz = 1 / (D + Z);
+        const xp = (col + kx * ooz * X) | 0;
+        if (xp < 0 || xp >= cols) continue;
+        const yp = (row - ky * ooz * Y) | 0;
+        if (yp < 0 || yp >= rows) continue;
+        const c = yp * cols + xp;
+        // Larger creatures are nearer, so depth is scaled by size.
+        const v = ooz * len;
+        if (v <= zbuf[c] || !keep[c]) continue;
+        zbuf[c] = v;
+        // Light from above and in front, as on the Donuts.
+        const NY = m3 * nx + m4 * ny + m5 * nz,
+          NZ = m6 * nx + m7 * ny + m8 * nz;
+        let L = (NY - NZ) * Math.SQRT1_2;
+        const m = pts[i + 7];
+        if (m > 0) L = (L < 0 ? -L : L) * m;
+        else if (m < 0) L *= -m;
+        const g = L > 0 ? Math.min((L * (LAST + 1)) | 0, LAST) : 0;
+        code[c] = RAMPC[g];
+        const tn = g < 3 ? 0 : g < 6 ? 1 : g < 9 ? 2 : 3;
+        tone[c] = keep[c] === 1 ? rim[base + tn] : base + tn;
+      }
+      // An eye on the side facing the viewer, where the body is in front.
+      const eye = EYES[kind];
+      if (!eye) return;
+      for (const side of [1, -1]) {
+        const ex = eye[0],
+          ey = eye[1],
+          ez = eye[2] * side;
+        const X = m0 * ex + m1 * ey + m2 * ez,
+          Y = m3 * ex + m4 * ey + m5 * ez,
+          Z = m6 * ex + m7 * ey + m8 * ez;
+        const ooz = 1 / (D + Z);
+        const xp = (col + kx * ooz * X) | 0,
+          yp = (row - ky * ooz * Y) | 0;
+        if (xp < 0 || xp >= cols || yp < 0 || yp >= rows) continue;
+        const c = yp * cols + xp;
+        if (keep[c] === 2 && ooz * len >= zbuf[c] * 0.995) {
+          code[c] = EYE;
+          tone[c] = base + 3;
+        }
+      }
+    }
+
+    return {
+      fps: 24,
+      fitsContent: true,
+
+      resize(w, h) {
+        grid.fit(w, h);
+        const { cols, rows, line, box } = grid;
+        zbuf = new Float32Array(cols * rows);
+
+        // The open space above and below the content, larger one first;
+        // with nothing shown, the top and bottom halves.
+        bands = box
+          ? [
+              [0, Math.max(0, box.y0)],
+              [Math.min(h, box.y1), h],
+            ]
+          : [
+              [0, h / 2],
+              [h / 2, h],
+            ];
+        bands.sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+
+        // Two creatures per band, one smaller. A re-fit keeps them swimming
+        // where they are.
+        if (!cast.length) {
+          cast = [
+            { band: 0, scale: 1, kind: -1 },
+            { band: 1, scale: 0.9, kind: -1 },
+            { band: 0, scale: 0.75, kind: -1 },
+            { band: 1, scale: 0.7, kind: -1 },
+          ];
+          for (const f of cast) enter(f, true);
+        } else for (const f of cast) place(f);
+
+        if (!bubbles) {
+          bubbles = new Float32Array(BUBBLES * 4);
+          for (let i = 0; i < BUBBLES; i++) {
+            bubbles[i * 4] = rand(0, cols);
+            bubbles[i * 4 + 1] = rand(0, rows);
+            bubbles[i * 4 + 2] = rand(1, 3);
+            bubbles[i * 4 + 3] = rand(0, TAU);
+          }
+        }
+
+        // Short seaweed every 10–26 columns along the bottom.
+        const room = box ? Math.max(0, rows - Math.ceil(box.y1 / line)) : rows;
+        const maxH = Math.max(3, Math.min(8, room - 1));
+        weed = [];
+        for (let c = 3, k = 0; c < cols - 1; k++) {
+          weed.push([
+            c,
+            1 + Math.round(hash(k + 31) * (maxH - 1)),
+            hash(k) * TAU,
+          ]);
+          c += 10 + Math.round(hash(k + 77) * 16);
+        }
+      },
+
+      draw(t, dt) {
+        grid.clear();
+        zbuf.fill(0);
+        const { cols, rows, cw } = grid;
+        const w = cols * cw;
+
+        for (let i = 0; i < BUBBLES; i++) {
+          const o = i * 4;
+          let y = (bubbles[o + 1] -= bubbles[o + 2] * dt);
+          if (y < -1) {
+            y = bubbles[o + 1] = rows + rand(0, 6);
+            bubbles[o] = rand(0, cols);
+          }
+          const x = Math.round(bubbles[o] + Math.sin(t * 1.6 + bubbles[o + 3]));
+          grid.put(x, y | 0, y < rows * 0.4 ? 111 : 46, 0); // o .
+        }
+
+        for (let i = 0; i < weed.length; i++) {
+          const [c, tall, ph] = weed[i];
+          for (let k = 0; k < tall; k++) {
+            const s = Math.sin(t * 1.1 + ph - k * 0.55);
+            const dx = Math.round(s * Math.min(1, k * 0.3));
+            grid.put(c + dx, rows - 1 - k, s > 0 ? 41 : 40, GREEN + 1); // ) (
+          }
+        }
+
+        for (const f of cast) {
+          f.x += f.dir * f.speed * f.len * dt;
+          if (f.dir > 0 ? f.x > w + f.len : f.x < -f.len) enter(f, false);
+          drawCreature(f, t);
         }
 
         grid.paint();
@@ -2635,6 +3326,7 @@
     donuts: Donuts,
     fishes: Fishes,
     bigfish: BigFish,
+    sealife: SeaLife,
     voxel: Voxel,
     plain: Plain,
   };

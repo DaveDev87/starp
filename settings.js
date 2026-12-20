@@ -69,6 +69,7 @@ window.Starp = (() => {
       "donuts",
       "fishes",
       "bigfish",
+      "sealife",
       "voxel",
       "image",
     ],
