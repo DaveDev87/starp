@@ -67,7 +67,6 @@ window.Starp = (() => {
       "ascii-dark",
       "blocks",
       "donuts",
-      "fishes",
       "bigfish",
       "sealife",
       "voxel",
