@@ -195,10 +195,11 @@
             /* ---------- Layout: tiles row, then favorites row ----------
      Content fills left to right inside the side margins, so existing items
      never shift when new ones are added. Tall windows get roomy ~20% margins
-     and anchor it to the top. Up to 1100px tall (1080p) the spacing is
-     compact, so shortcuts fit without scrolling: the content becomes one
-     column, exactly as wide as a whole number of tile cards, centered both
-     ways, with everything left-aligned inside it. */
+     (less on big screens, to fit five tiles) and anchor it to the top. Up to
+     1100px tall (1080p) the spacing is compact, so shortcuts fit without
+     scrolling: the content becomes one column, exactly as wide as a whole
+     number of tile cards, centered both ways, with everything left-aligned
+     inside it. */
             .stack {
                 --gutter: 20vw;
                 position: relative;
@@ -255,6 +256,26 @@
                     :root[data-add-style="rail"] .stack {
                         --rail: 42px;
                     }
+                }
+            }
+            /* Big screens (1440p and up): widen the 60vw column when five tile
+               cards need more, down to a 72px gutter that clears the gear. The
+               extra 20px leaves room for a classic scrollbar. */
+            @media (min-width: 1921px) and (min-height: 1101px) {
+                .stack {
+                    --rail: 0px;
+                    --room: calc(100vw - 2 * 72px);
+                    --unit: calc(
+                        var(--cols) * var(--cell) + (var(--cols) - 1) * 4px +
+                            50px
+                    );
+                    --five: calc(5 * var(--unit) - 16px + var(--rail) + 20px);
+                    --gutter: calc(
+                        (100vw - max(60vw, min(var(--room), var(--five)))) / 2
+                    );
+                }
+                :root[data-add-style="rail"] .stack {
+                    --rail: 42px;
                 }
             }
             /* After the height query, so narrow windows keep their gutter. */
