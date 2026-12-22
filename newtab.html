@@ -296,7 +296,7 @@
             #tiles-row {
                 align-items: flex-start;
             }
-            /* The row lists dissolve into the row so the add skeleton wraps with them. */
+            /* The row lists dissolve into the row so the add button wraps with them. */
             .row > .fav-list,
             .row > .tile-list {
                 display: contents;
@@ -318,19 +318,22 @@
                 align-items: center;
             }
 
-            /* Add buttons: a faint frosted slot shaped like the element they
-               create, flowing in the row as its next item (the lists are
-               display: contents). */
+            /* Add buttons: four corner brackets marking the empty slot, shaped
+               like the element they create and flowing in the row as its next
+               item (the lists are display: contents). On hover or focus the
+               corners grow until they meet, the slot fills in as a themed
+               surface and its label types itself out. */
             .add-btn {
-                /* Drawn straight on the (always dark) background, so it uses
-                   the scene colors instead of the theme's. */
-                --muted: var(--on-scene-muted);
-                --text: var(--on-scene);
-                --accent: var(--on-scene-accent);
-                --well: #1a1d29;
-                --add-fill: #0d0f16;
-                --add-fill-hover: #161925;
-                --add-rim: #2b3042;
+                /* At rest it is drawn straight on the background, so the
+                   lines use the scene colors instead of the theme's. */
+                --add-base: var(--scene-bg);
+                --add-line: color-mix(
+                    in srgb,
+                    var(--on-scene) 65%,
+                    var(--scene-bg)
+                );
+                --add-fill: var(--tile);
+                --arm: 12px;
                 position: relative;
                 flex: none;
                 display: flex;
@@ -339,83 +342,162 @@
                 justify-content: center;
                 gap: 8px;
                 margin: 0;
-                border: 1px solid var(--add-rim);
-                background: var(--add-fill);
-                color: var(--muted);
+                border: 1px solid transparent;
+                background: transparent;
+                color: var(--text);
                 font: inherit;
                 text-align: left;
-
-                transition:
-                    color 0.15s,
-                    border-color 0.15s,
-                    background-color 0.15s;
+                transition: background-color 0.1s;
+            }
+            .add-btn[hidden] {
+                display: none;
             }
             .add-btn:hover,
             .add-btn:focus-visible {
-                color: var(--text);
-                border-color: var(--accent);
-                background: var(--add-fill-hover);
+                /* a little over half, so the arms always meet */
+                --arm: 51%;
+                background-color: var(--add-fill);
                 outline: none;
+                transition: background-color 0.13s 0.05s;
+            }
+            /* The brackets: a horizontal and a vertical arm in each corner. */
+            .add-btn::before {
+                content: "";
+                position: absolute;
+                inset: -1px;
+                pointer-events: none;
+                color: var(--add-line);
+                background-image:
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor),
+                    linear-gradient(currentcolor, currentcolor);
+                background-repeat: no-repeat;
+                background-position:
+                    0 0,
+                    100% 0,
+                    0 100%,
+                    100% 100%,
+                    0 0,
+                    100% 0,
+                    0 100%,
+                    100% 100%;
+                background-size:
+                    var(--arm) 1px,
+                    var(--arm) 1px,
+                    var(--arm) 1px,
+                    var(--arm) 1px,
+                    1px var(--arm),
+                    1px var(--arm),
+                    1px var(--arm),
+                    1px var(--arm);
+                transition: background-size 0.19s cubic-bezier(0.2, 0.8, 0.2, 1);
             }
             .add-btn svg {
+                display: block;
                 width: 20px;
                 height: 20px;
                 flex: none;
             }
-            /* addStyle "accent": the same skeleton, tinted with the accent.
-               :is() carries #td-add's specificity so the dialog follows too. */
-            :root[data-add-style="accent"] :is(.add-btn, #td-add) {
-                --well: color-mix(in srgb, var(--accent) 22%, var(--scene-bg));
-                --add-fill: color-mix(
-                    in srgb,
-                    var(--accent) 14%,
-                    var(--scene-bg)
-                );
-                --add-fill-hover: color-mix(
-                    in srgb,
-                    var(--accent) 24%,
-                    var(--scene-bg)
-                );
-                --add-rim: var(--accent);
-                color: color-mix(in srgb, var(--accent) 70%, var(--text));
+            /* What the slot will hold: hidden at rest, leaves at once. */
+            .sk-bar {
+                max-width: 100%;
+                overflow: hidden;
+                white-space: nowrap;
+                clip-path: inset(0 100% 0 0);
+            }
+            .sk-plus {
+                display: grid;
+                place-items: center;
+                opacity: 0;
+                transition: opacity 0.07s;
+            }
+            .sk-plus svg {
+                stroke-width: 1.2;
+                stroke-linecap: butt;
+                transform: rotate(-90deg);
+            }
+            .add-btn:is(:hover, :focus-visible) .sk-bar {
+                clip-path: inset(0);
+                /* one step per character (--n, set by app.js) */
+                transition: clip-path 0.15s steps(var(--n, 8)) 0.05s;
+            }
+            .add-btn:is(:hover, :focus-visible) .sk-plus {
+                opacity: 1;
+                transition: opacity 0.1s 0.05s;
+            }
+            .add-btn:is(:hover, :focus-visible) .sk-plus svg {
+                transform: none;
+                transition: transform 0.19s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .add-btn,
+                .add-btn::before,
+                .add-btn:is(:hover, :focus-visible),
+                .add-btn:is(:hover, :focus-visible)
+                    :is(.sk-bar, .sk-plus, svg) {
+                    transition: none;
+                }
+            }
+            /* addStyle "accent": the same brackets, tinted with the accent. */
+            :root[data-add-style="accent"] .add-btn {
+                --add-line: var(--on-scene-accent);
+                --add-fill: color-mix(in srgb, var(--accent) 14%, var(--tile));
             }
             /* addStyle "rail": a slim full-height bar after the last item
-               instead of a skeleton (app.js renders just the plus). */
+               instead of a slot (app.js renders just the plus). */
             .add-btn.add-rail {
                 align-self: stretch;
                 width: 26px;
                 min-height: calc(var(--icon) + 24px);
                 padding: 0;
                 gap: 0;
+                border-color: color-mix(
+                    in srgb,
+                    var(--add-line) 35%,
+                    var(--add-base)
+                );
+                background: color-mix(
+                    in srgb,
+                    var(--add-line) 5%,
+                    var(--add-base)
+                );
+                color: var(--add-line);
+                transition:
+                    border-color 0.15s,
+                    background-color 0.15s;
+            }
+            .add-btn.add-rail::before {
+                content: none;
+            }
+            .add-btn.add-rail:is(:hover, :focus-visible) {
+                border-color: var(--add-line);
+                background: color-mix(
+                    in srgb,
+                    var(--add-line) 14%,
+                    var(--add-base)
+                );
             }
             .add-rail svg {
                 width: 14px;
                 height: 14px;
             }
-            .sk-bar {
-                max-width: 100%;
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
-            }
-            .sk-ico,
-            .sk-thumb,
-            .sk-dot {
-                display: grid;
-                place-items: center;
-                background: var(--well);
-            }
 
-            /* Favorite skeleton: mirrors .fav > .tile in each style. */
+            /* Favorite slot: mirrors .fav > .tile in each style. */
             .add-fav {
                 width: var(--tile-w);
                 padding: 14px 8px 10px;
             }
-            .add-fav .sk-ico {
+            .add-fav .sk-plus {
                 width: var(--icon);
                 height: var(--icon);
             }
             .add-fav.style-icon {
+                width: auto;
                 padding: calc(var(--icon) * 0.45 + 4px);
             }
             .add-fav.style-preview {
@@ -424,26 +506,21 @@
                 gap: 0;
                 align-items: stretch;
                 justify-content: flex-start;
-                overflow: hidden;
             }
-            .add-fav .sk-thumb {
+            .add-fav.style-preview .sk-plus {
+                width: auto;
+                height: auto;
                 aspect-ratio: 16 / 10;
-                border-bottom: 1px solid var(--add-rim);
+                border-bottom: 1px solid var(--border);
             }
             .add-fav .sk-meta {
                 display: flex;
-                align-items: center;
-                gap: 8px;
                 padding: 8px 10px;
                 min-width: 0;
             }
-            .add-fav .sk-dot {
-                flex: none;
-                width: 16px;
-                height: 16px;
-            }
 
-            /* Tile skeleton: mirrors .tcard with an empty grid. */
+            /* Tile slot, and the card that names a new tile in its place:
+               both mirror .tcard with an empty grid. */
             .add-tile {
                 align-items: stretch;
                 justify-content: flex-start;
@@ -451,22 +528,45 @@
                 padding: 16px;
             }
             .add-tile .thead {
-                font-weight: 600;
-                font-size: 16px;
-                line-height: 1.3;
+                font: 600 15px/1.3 var(--mono);
             }
             .add-tile .sk-plus {
-                position: absolute;
-                inset: 0;
-                display: grid;
-                place-items: center;
+                align-self: center;
+                margin: -2px -4px -2px auto;
             }
-            .add-tile .sk-plus svg {
-                width: 28px;
-                height: 28px;
-                padding: 6px;
-                box-sizing: content-box;
-                background: var(--tile);
+            :is(.add-tile, .new-tile) .tgrid {
+                grid-template-rows: repeat(var(--cols), var(--cell-h));
+            }
+            .new-tile[hidden] {
+                display: none;
+            }
+            #new-tile {
+                border-color: var(--border);
+            }
+            #nt-name {
+                outline: none;
+            }
+            #nt-name::placeholder {
+                color: var(--muted);
+                opacity: 1;
+            }
+            .nt-go {
+                padding: 0;
+                border: 0;
+                background: none;
+                color: var(--muted);
+                font: 12px/1 var(--mono);
+            }
+            .nt-go:hover,
+            .nt-go:focus-visible {
+                color: var(--text);
+            }
+            .nt-go:focus-visible {
+                outline: 2px solid var(--accent);
+                outline-offset: 2px;
+            }
+            .ttitle:placeholder-shown + .nt-go {
+                visibility: hidden;
             }
 
             /* ---------- Shortcut tiles (favorites + tile view) ---------- */
@@ -849,19 +949,6 @@
                Flat surfaces: hovering a card or favorite paints its border
                solid in its favicon color (--spot-tint, set by app.js), or the
                accent when there is none. */
-            /* On the white ASCII background the add buttons are light. */
-            :root[data-background="ascii"] .add-btn {
-                --well: #e6e8ee;
-                --add-fill: #ffffff;
-                --add-fill-hover: #f1f3f8;
-                --add-rim: #c9cedb;
-            }
-            :root[data-background="ascii"][data-add-style="accent"] .add-btn {
-                --well: color-mix(in srgb, var(--accent) 22%, #fff);
-                --add-fill: color-mix(in srgb, var(--accent) 10%, #fff);
-                --add-fill-hover: color-mix(in srgb, var(--accent) 18%, #fff);
-                --add-rim: var(--accent);
-            }
 
             /* ---------- Drag & drop ---------- */
             .is-dragging .fav .ctl {
@@ -1553,20 +1640,20 @@
                 overflow-y: auto;
                 padding: 12px;
             }
-            /* The list dissolves so the add skeleton wraps with the items. */
+            /* The list dissolves so the add button wraps with the items. */
             #td-body > .fav-list {
                 display: contents;
             }
-            /* Inside the dialog the add skeleton sits on the themed surface,
-               not the dark background, so it keeps the theme's colors. */
+            /* Inside the dialog the slot sits on the themed surface, not the
+               background, so its lines use the theme's colors. */
             #td-add {
-                --muted: inherit;
-                --text: inherit;
-                --accent: inherit;
-                --well: inherit;
-                --add-fill: var(--well);
-                --add-fill-hover: var(--tile-hover);
-                --add-rim: var(--border);
+                --add-base: var(--surface);
+                --add-line: var(--muted);
+                --add-fill: var(--tile-hover);
+            }
+            :root[data-add-style="accent"] #td-add {
+                --add-line: var(--accent);
+                --add-fill: color-mix(in srgb, var(--accent) 14%, var(--tile));
             }
             .td-foot {
                 display: flex;
@@ -1607,6 +1694,27 @@
                     title="Add tile"
                     aria-label="Add tile"
                 ></button>
+                <form id="new-tile" class="tcard new-tile" hidden>
+                    <div class="thead">
+                        <input
+                            id="nt-name"
+                            class="ttitle"
+                            placeholder="Name"
+                            aria-label="Tile name"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                        <button
+                            class="nt-go"
+                            type="submit"
+                            title="Add its first shortcut (Enter)"
+                            aria-label="Add its first shortcut"
+                        >
+                            ↵
+                        </button>
+                    </div>
+                    <div class="tgrid"></div>
+                </form>
             </section>
             <section class="row" id="favs-row" aria-label="Favorites">
                 <ul id="favs" class="fav-list"></ul>
@@ -1740,7 +1848,7 @@
                                         type="radio"
                                         name="addStyle"
                                         value="ghost"
-                                    /><span>Outline</span></label
+                                    /><span>Corners</span></label
                                 ><label
                                     ><input
                                         type="radio"

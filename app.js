@@ -24,6 +24,8 @@
   const tileList = $("tiles");
   const addFavBtn = $("add-fav");
   const addTileBtn = $("add-tile");
+  const newTile = $("new-tile"); // names a tile in the add button's place
+  const ntName = $("nt-name");
   // Shortcut dialog
   const dlg = $("dlg");
   const form = $("form");
@@ -51,8 +53,8 @@
   let favs = [];
   let tiles = [];
   let thumbs = {}; // shortcut id -> data URL (preview style)
-  // { id } when editing; { tileId|null } when adding; { newTile } when the
-  // shortcut starts a new tile (a tile never exists without a shortcut).
+  // { id } when editing; { tileId|null } when adding; { newTile: title }
+  // when the shortcut starts a new tile (a tile never exists without a shortcut).
   let editing = null;
   let openTileId = null; // tile shown in the tile view
   let drag = null; // { kind: 'fav'|'tile'|'item', id, drop }
@@ -517,9 +519,10 @@
     });
   }
 
-  // The add buttons are flat skeletons of what they create, shaped to
-  // match the current style so they sit in the row like the next item; the
-  // accent style only recolors them (CSS). The rail style is a bare plus.
+  // The add buttons are empty slots shaped like what they create in the
+  // current style, so they sit in the row like the next item. CSS draws them
+  // as corner brackets and reveals the label and plus on hover; the accent
+  // style only recolors them. The rail style is a bare plus.
   const isRail = (btn) => {
     if (Starp.settings.addStyle !== "rail") return false;
     btn.className = "add-btn add-rail";
@@ -531,36 +534,35 @@
   const skelBar = (text) => {
     const s = el("span", "sk-bar");
     s.textContent = text;
+    s.style.setProperty("--n", text.length); // typed out one step per letter
     return s;
   };
-  const skelPlus = (cls) => {
-    const s = el("span", cls);
+  const skelPlus = () => {
+    const s = el("span", "sk-plus");
     s.innerHTML = ICON_PLUS;
     return s;
   };
 
-  // Shortcut skeleton, for the favorites row and the tile dialog.
+  // Shortcut slot, for the favorites row and the tile dialog.
   function renderAddFav(btn, style, label) {
     if (isRail(btn)) return;
     btn.className = "add-btn add-fav style-" + style;
     if (style === "preview") {
       const meta = el("span", "sk-meta");
-      meta.append(el("span", "sk-dot"), skelBar(label));
-      btn.replaceChildren(skelPlus("sk-thumb"), meta);
+      meta.append(skelBar(label));
+      btn.replaceChildren(skelPlus(), meta);
     } else {
-      btn.replaceChildren(skelPlus("sk-ico"));
+      btn.replaceChildren(skelPlus());
       if (style !== "icon") btn.append(skelBar("Add"));
     }
   }
 
-  function renderAddTile(style, cap) {
+  function renderAddTile(style) {
     if (isRail(addTileBtn)) return;
     addTileBtn.className = "add-btn add-tile style-" + style;
     const head = el("span", "thead");
-    head.append(skelBar("Add tile"));
-    const grid = el("span", "tgrid");
-    for (let i = 0; i < cap; i++) grid.append(el("span", "cell empty"));
-    addTileBtn.replaceChildren(head, grid, skelPlus("sk-plus"));
+    head.append(skelBar("New tile"), skelPlus());
+    addTileBtn.replaceChildren(head, el("span", "tgrid"));
   }
 
   function renderFavs() {
@@ -571,10 +573,10 @@
   }
 
   function renderTiles() {
-    const { tileStyle, tileGrid } = Starp.settings;
+    const { tileStyle } = Starp.settings;
     tileList.className = "tile-list style-" + tileStyle;
     tileList.replaceChildren(...tiles.map(tileEl));
-    renderAddTile(tileStyle, Number(tileGrid) ** 2);
+    renderAddTile(tileStyle);
   }
 
   function renderTileView() {
@@ -658,15 +660,11 @@
     commit("tiles");
   }
 
-  function openTile(id, rename) {
+  function openTile(id) {
     if (!findTile(id)) return;
     openTileId = id;
     renderTileView();
     if (!tdlg.open) tdlg.showModal();
-    if (rename) {
-      tdTitle.focus();
-      tdTitle.select();
-    }
   }
 
   function move({ kind, id }, { target, pos, tileId }) {
@@ -714,7 +712,30 @@
   });
 
   addFavBtn.addEventListener("click", () => openDialog(null, null));
-  addTileBtn.addEventListener("click", () => openDialog(null, null, true));
+
+  // Adding a tile: name it in place, then add its first shortcut. Canceling
+  // the shortcut dialog comes back to the name.
+  function nameTile(on) {
+    addTileBtn.hidden = on;
+    newTile.hidden = !on;
+    if (on) ntName.focus();
+    else ntName.value = "";
+  }
+  addTileBtn.addEventListener("click", () => nameTile(true));
+  newTile.addEventListener("submit", (e) => {
+    e.preventDefault();
+    openDialog(null, null, ntName.value.trim() || "New tile");
+  });
+  ntName.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    nameTile(false);
+    addTileBtn.focus();
+  });
+  ntName.addEventListener("blur", () => {
+    // Still the active element when only the window lost focus.
+    if (document.activeElement !== ntName && !ntName.value.trim())
+      nameTile(false);
+  });
 
   // ---------- Drag & drop ----------
   let indicator = { el: null, cls: null };
@@ -840,13 +861,13 @@
   document.addEventListener("dragend", endDrag);
 
   // ---------- Shortcut dialog ----------
-  function openDialog(item, tileId, newTile = false) {
-    editing = item ? { id: item.id } : { tileId, newTile };
+  function openDialog(item, tileId, newTitle) {
+    editing = item ? { id: item.id } : { tileId, newTile: newTitle };
     const tile = tileId && findTile(tileId)?.item;
     dlgTitle.textContent = item
       ? "Edit shortcut"
-      : newTile
-        ? "New tile"
+      : newTitle
+        ? `Add to “${newTitle}”`
         : tile
           ? `Add to “${tile.title}”`
           : "Add favorite";
@@ -931,11 +952,12 @@
       const item = { id: uuid(), title, url, ...(icon ? { icon } : {}) };
       const tile = editing.tileId && findTile(editing.tileId)?.item;
       if (editing.newTile) {
-        const t = { id: uuid(), title: "New tile", items: [item] };
+        const t = { id: uuid(), title: editing.newTile, items: [item] };
         tiles.push(t);
+        nameTile(false);
         commit("tiles");
-        // Let this dialog close (and restore focus) before naming the tile.
-        dlg.addEventListener("close", () => openTile(t.id, true), {
+        // Let this dialog close (and restore focus) before opening the tile.
+        dlg.addEventListener("close", () => openTile(t.id), {
           once: true,
         });
       } else if (tile) {

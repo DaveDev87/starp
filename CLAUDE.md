@@ -43,7 +43,7 @@ Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut
 
 Mutate the arrays, then call `commit("favs" | "tiles")`, which persists and re-renders everything with `replaceChildren`. Listeners are therefore delegated to stable containers and dispatch on `data-action`.
 
-`shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are skeletons shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching skeleton change. The `addStyle` setting picks how they look: `ghost` (default) and `accent` differ only in CSS, while `rail` replaces the skeleton with a bare plus (`.add-rail`).
+`shortcutEl` serves both the favorites row and the tile dialog (`#td-items`, which uses the _tile_ style and size); `cellEl` / `tileEl` draw tile cards. The add buttons are empty slots shaped like what they create (`renderAddFav`, `renderAddTile`), so shape or size changes to an element need the matching slot change. At rest they are only corner brackets (`.add-btn::before`); on hover or focus the corners grow into a full border and the label and plus appear. The `addStyle` setting picks how they look: `ghost` (default, shown as "Corners") and `accent` differ only in CSS, while `rail` replaces the slot with a bare plus (`.add-rail`). Clicking Add tile swaps the button for `#new-tile`, a card that takes the name in place before the shortcut dialog opens; the tile is only created with its first shortcut.
 
 ### Icons
 
@@ -57,7 +57,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 
 ### Styling
 
-- The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (add buttons, the gear at rest) uses `--on-scene*` colors, not theme tokens; the add buttons also have an ascii override for their fills.
+- The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (the add buttons' brackets, the gear at rest) uses `--on-scene*` colors, not theme tokens. An add button's hovered slot is a themed surface, like the card it becomes.
 - Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. Edit both.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
 - The look is flat and square (after omarchy.org): opaque surfaces, 1px solid borders, no border radius, shadows, blur or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in their favicon color (`--spot-tint`, set by `spotFromItems` in `app.js`), else the accent.
