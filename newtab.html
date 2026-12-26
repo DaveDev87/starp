@@ -52,6 +52,11 @@
                 --letter-bg: #1d2233;
                 --well: #171a25;
                 --shadow: none;
+                /* Tile hover: the highlight arrives quickly and fades out slower, so
+                   sweeping the pointer across tiles leaves a soft trail. The hovered
+                   rule sets the "in" timing, the resting rule the "out" one. */
+                --hover-in: 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+                --hover-out: 0.4s cubic-bezier(0.3, 0, 0.3, 1);
                 --mono:
                     ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas,
                     monospace;
@@ -609,10 +614,13 @@
                 color: var(--text);
                 text-decoration: none;
                 transition:
-                    background-color 0.15s,
-                    border-color 0.15s;
+                    background-color var(--hover-out),
+                    border-color var(--hover-out);
             }
             .fav > .tile:hover {
+                transition:
+                    background-color var(--hover-in),
+                    border-color var(--hover-in);
                 background: var(--tile-hover);
                 border-color: var(--spot-tint, var(--accent));
             }
@@ -784,9 +792,10 @@
                 background: var(--tile);
                 border: 1px solid var(--border);
 
-                transition: border-color 0.15s;
+                transition: border-color var(--hover-out);
             }
             .tcard:hover {
+                transition: border-color var(--hover-in);
                 border-color: var(--spot-tint, var(--accent));
             }
             .thead {
@@ -851,7 +860,7 @@
                 padding: 4px;
                 color: var(--text);
                 text-decoration: none;
-                transition: background-color 0.12s;
+                transition: background-color var(--hover-out);
             }
             a.cell:hover,
             a.cell:focus-visible,
@@ -862,6 +871,7 @@
                 box-shadow: inset 0 0 0 2px var(--accent);
             }
             a.cell:hover {
+                transition: background-color var(--hover-in);
                 background: var(--tile-hover);
             }
             .cico {
@@ -902,8 +912,10 @@
                 color: var(--muted);
                 font-weight: 600;
                 font-size: calc(var(--icon) * 0.36 + 4px);
+                transition: color var(--hover-out);
             }
             .cell.more:hover > span {
+                transition: color var(--hover-in);
                 color: var(--text);
             }
             /* Leave room for the label row so "+N" lines up with its neighbours. */
