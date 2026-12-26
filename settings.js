@@ -55,7 +55,7 @@ window.Starp = (() => {
   // Section visibility, as strings so they map straight onto data-* attributes.
   const TOGGLE = ["on", "off"];
   const OPTIONS = {
-    theme: ["dark", "light", "auto"],
+    theme: ["dark", "light", "mist", "auto"],
     background: [
       "particles",
       "ripples",

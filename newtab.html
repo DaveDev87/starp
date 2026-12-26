@@ -73,6 +73,27 @@
                 --well: #f1f3f8;
                 --shadow: none;
             }
+            /* Light, toned down to a mid gray so it glares less on the dark
+               scenes. */
+            :root[data-theme="mist"] {
+                color-scheme: light;
+                /* the default light scrollbar track is near white */
+                scrollbar-color: var(--border) transparent;
+                --tile: #c3c8d4;
+                --tile-hover: #b5bbc9;
+                --thumb-bg: #b3bacb;
+                --border: #979eb1;
+                --text: #171a25;
+                --muted: #454b5e;
+                --accent: #2546a8;
+                --on-accent: #f1f3f8;
+                --danger: #9c1f32;
+                --surface: #c3c8d4;
+                --input-bg: #d0d4de;
+                --letter-bg: #b0b9d3;
+                --well: #b8becb;
+                --shadow: none;
+            }
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
@@ -1813,6 +1834,12 @@
                                         name="theme"
                                         value="light"
                                     /><span>Light</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="theme"
+                                        value="mist"
+                                    /><span>Mist</span></label
                                 ><label
                                     ><input
                                         type="radio"

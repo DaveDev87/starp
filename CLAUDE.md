@@ -59,6 +59,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 
 - The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (the add buttons' brackets, the gear at rest) uses `--on-scene*` colors, not theme tokens. An add button's hovered slot is a themed surface, like the card it becomes.
 - Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. Edit both.
+- The `mist` theme is a toned-down light theme (mid-gray surfaces, less glare on the dark scenes) with its own full token block. A new color token needs a value there too.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
 - The look is flat and square (after omarchy.org): opaque surfaces, 1px solid borders, no border radius, shadows, blur or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in their favicon color (`--spot-tint`, set by `spotFromItems` in `app.js`), else the accent.
 
