@@ -1,5 +1,6 @@
 // Settings panel: a sheet docked to the right or bottom edge (panelDock). Radios set a setting to their
-// value; checkboxes are section switches that set theirs to "on" / "off".
+// value; checkboxes are section switches that set theirs to "on" / "off". The
+// sliders preview while dragged and save on release.
 (() => {
   "use strict";
 
@@ -8,8 +9,35 @@
   const allowBtn = document.getElementById("preview-allow");
   const PREVIEW_PERM = { origins: ["<all_urls>"] };
 
+  const transparency = document.getElementById("transparency");
+  const transparencyValue = document.getElementById("transparency-value");
+  const blur = document.getElementById("blur");
+  const blurValue = document.getElementById("blur-value");
+
+  function showSurfaces(s) {
+    transparency.value = s.transparency;
+    transparencyValue.textContent = `${s.transparency}%`;
+    blur.value = s.blur;
+    // Nothing shows through opaque surfaces, so there is nothing to blur.
+    blur.disabled = s.transparency === "0";
+    blurValue.textContent = blur.disabled
+      ? "Needs transparency"
+      : `${s.blur}px`;
+  }
+
+  // Dragging only previews: saving each step would run into
+  // chrome.storage.sync's write limits.
+  panel.addEventListener("input", (e) => {
+    if (e.target.type !== "range") return;
+    const s = { transparency: transparency.value, blur: blur.value };
+    showSurfaces(s);
+    Starp.applySurfaces(s);
+  });
+
   function syncInputs(s) {
+    showSurfaces(s);
     for (const input of panel.querySelectorAll("input[name]")) {
+      if (input.type === "range") continue;
       // The background radios mark the scene on screen, even a shuffled one.
       const value =
         input.name === "background" ? Starp.background : s[input.name];
@@ -53,6 +81,10 @@
     const input = e.target;
     if (input.type === "checkbox") {
       Starp.setSetting(input.name, input.checked ? "on" : "off");
+      return;
+    }
+    if (input.type === "range") {
+      Starp.setSetting(input.name, input.value);
       return;
     }
     if (input.type !== "radio") return;

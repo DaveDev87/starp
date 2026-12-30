@@ -82,6 +82,10 @@ window.Starp = (() => {
       "neon",
       "crimson",
     ],
+    // Percent and pixels, as strings like every other option. The sliders in
+    // newtab.html must use the same steps.
+    transparency: Array.from({ length: 21 }, (_, i) => String(i * 5)),
+    blur: Array.from({ length: 13 }, (_, i) => String(i * 2)),
     addStyle: ["ghost", "accent", "rail"],
     panelDock: ["right", "bottom"],
     favSize: SIZES,
@@ -99,6 +103,8 @@ window.Starp = (() => {
     theme: "dark",
     background: "space",
     scenePalette: "original",
+    transparency: "0",
+    blur: "0",
     addStyle: "ghost",
     panelDock: "right",
     favSize: "medium",
@@ -146,12 +152,22 @@ window.Starp = (() => {
   }
   let background = pickBackground();
 
+  // Also called by panel.js to preview the sliders while they are dragged.
+  function applySurfaces({ transparency, blur }) {
+    root.style.setProperty("--transparency", transparency);
+    root.style.setProperty("--blur", `${blur}px`);
+    // Even an invisible backdrop-filter is redrawn with every frame of the
+    // background, so it is only switched on when it shows.
+    root.toggleAttribute("data-blur", blur !== "0" && transparency !== "0");
+  }
+
   function apply() {
     root.dataset.theme = settings.theme;
     // What the "palette" theme takes its colors from: the scene palette, or
     // with "original" the scene on screen.
     root.dataset.tint =
       settings.scenePalette === "original" ? background : settings.scenePalette;
+    applySurfaces(settings);
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
     root.dataset.favSize = settings.favSize;
@@ -192,6 +208,7 @@ window.Starp = (() => {
     read,
     write,
     sync,
+    applySurfaces,
     get settings() {
       return settings;
     },

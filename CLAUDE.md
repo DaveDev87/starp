@@ -52,7 +52,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 ### Adding a setting
 
 1. Add it to `OPTIONS` and `DEFAULTS` in `settings.js`.
-2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically. An on/off setting uses `["on", "off"]` options and a `.switch` checkbox with `name` = key (as the `show*` section switches do).
+2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically. An on/off setting uses `["on", "off"]` options and a `.switch` checkbox with `name` = key (as the `show*` section switches do). `transparency` and `blur` are sliders: their options are the steps as strings, and `panel.js` previews them through `Starp.applySurfaces` while dragging and saves on release.
 3. If CSS depends on it, set a `data-*` attribute in `apply()`. If rendered DOM depends on it, re-render from `Starp.onSettings` in `app.js`.
 
 ### Styling
@@ -61,8 +61,9 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 - Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. Edit both.
 - The `mist` theme is a toned-down light theme (mid-gray surfaces, less glare on the dark scenes) with its own full token block. A new color token needs a value there too.
 - The `palette` theme is a dark theme that colors the UI like the background. `apply()` sets `data-tint` to `scenePalette`, or to the scene on screen when that is `original`; each `[data-tint]` rule gives four `--tint-*` steps, and the theme's tokens are mixed from those. It is the one theme that also recolors `--on-scene*` and the settings panel's otherwise monochrome accent.
+- Surfaces drawn on the page (search bar, tiles, favorites, add slots) use `--card*`, not `--tile*` directly: inside `.stack` those are the theme tokens faded by the `transparency` setting, elsewhere (dialogs) they are opaque. Text, icons and borders never fade. `--clear-step` limits how far light themes go, to keep their dark text readable; a new light theme needs it too. The `blur` setting adds a `backdrop-filter` to the same surfaces, off by default; since it is recomputed on every background frame, `data-blur` is only set when both sliders are above 0.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
-- The look is flat and square (after omarchy.org): opaque surfaces, 1px solid borders, no border radius, shadows, blur or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in the theme's `--accent` (which follows the background in the `palette` theme).
+- The look is flat and square (after omarchy.org): surfaces opaque by default, 1px solid borders, no border radius, shadows or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in the theme's `--accent` (which follows the background in the `palette` theme).
 
 ### Background scenes
 
