@@ -65,6 +65,22 @@ window.Starp = (() => {
       "donuts",
       "image",
     ],
+    // Colors of the drawn backgrounds (PALETTES in backgrounds.js). "original"
+    // keeps each scene's own.
+    scenePalette: [
+      "original",
+      "ocean",
+      "forest",
+      "violet",
+      "rose",
+      "ember",
+      "gold",
+      "mono",
+      "aurora",
+      "sunset",
+      "neon",
+      "crimson",
+    ],
     addStyle: ["ghost", "accent", "rail"],
     panelDock: ["right", "bottom"],
     favSize: SIZES,
@@ -81,6 +97,7 @@ window.Starp = (() => {
   const DEFAULTS = {
     theme: "dark",
     background: "space",
+    scenePalette: "original",
     addStyle: "ghost",
     panelDock: "right",
     favSize: "medium",

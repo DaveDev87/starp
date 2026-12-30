@@ -94,16 +94,21 @@
   });
   document.getElementById("bg-image-pick").addEventListener("click", pickImage);
 
-  function updateImageHint() {
-    imageHint.hidden = Starp.background !== "image";
+  const paletteGroup = document.getElementById("bg-palette");
+
+  // The image note shows only with an image, the scene colors only without.
+  function updateBackgroundOptions() {
+    const isImage = Starp.background === "image";
+    imageHint.hidden = !isImage;
+    paletteGroup.hidden = isImage;
   }
 
   Starp.onSettings((s) => {
     syncInputs(s);
     updateHint();
-    updateImageHint();
+    updateBackgroundOptions();
   });
   syncInputs(Starp.settings);
   updateHint();
-  updateImageHint();
+  updateBackgroundOptions();
 })();

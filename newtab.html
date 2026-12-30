@@ -1302,7 +1302,8 @@
             }
             /* Background picker: a thumbnail per scene, drawn in CSS so the
                panel opens instantly. Thumbnails show the scene, not the theme,
-               so their colors are fixed (they mirror backgrounds.js). */
+               so their colors are fixed (they mirror the original palette in
+               backgrounds.js). */
             .bg-grid {
                 display: grid;
                 grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1450,6 +1451,93 @@
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='16' rx='2.5'/><path d='m3 16 5-5 4 4 3-3 6 6'/><circle cx='15.5' cy='8.5' r='1.5'/></svg>");
                 background-size: 22px;
                 border-style: dashed;
+            }
+            /* Palette swatches: the same picker, shorter. "original" samples
+               the scenes' own colors; the rest mirror PALETTES' glow colors. */
+            .bg-thumb[data-palette] {
+                aspect-ratio: 16 / 6;
+                background-image: linear-gradient(
+                    to right,
+                    var(--p1) 25%,
+                    var(--p2) 25% 50%,
+                    var(--p3) 50% 75%,
+                    var(--p4) 75%
+                );
+            }
+            .bg-thumb[data-palette="original"] {
+                --p1: rgb(110, 140, 255);
+                --p2: rgb(170, 110, 255);
+                --p3: rgb(130, 220, 255);
+                --p4: rgb(158, 206, 106);
+            }
+            .bg-thumb[data-palette="ocean"] {
+                --p1: rgb(40, 120, 255);
+                --p2: rgb(0, 190, 220);
+                --p3: rgb(60, 150, 255);
+                --p4: rgb(80, 230, 210);
+            }
+            .bg-thumb[data-palette="forest"] {
+                --p1: rgb(40, 180, 110);
+                --p2: rgb(130, 200, 70);
+                --p3: rgb(30, 170, 150);
+                --p4: rgb(190, 220, 90);
+            }
+            .bg-thumb[data-palette="violet"] {
+                --p1: rgb(130, 90, 255);
+                --p2: rgb(200, 90, 255);
+                --p3: rgb(95, 100, 255);
+                --p4: rgb(240, 120, 240);
+            }
+            .bg-thumb[data-palette="rose"] {
+                --p1: rgb(255, 90, 150);
+                --p2: rgb(255, 130, 120);
+                --p3: rgb(210, 80, 190);
+                --p4: rgb(255, 170, 190);
+            }
+            .bg-thumb[data-palette="ember"] {
+                --p1: rgb(255, 90, 50);
+                --p2: rgb(255, 150, 50);
+                --p3: rgb(220, 50, 70);
+                --p4: rgb(255, 190, 90);
+            }
+            .bg-thumb[data-palette="gold"] {
+                --p1: rgb(240, 180, 50);
+                --p2: rgb(255, 140, 40);
+                --p3: rgb(210, 200, 80);
+                --p4: rgb(255, 215, 120);
+            }
+            .bg-thumb[data-palette="mono"] {
+                --p1: rgb(150, 150, 160);
+                --p2: rgb(110, 110, 118);
+                --p3: rgb(190, 190, 198);
+                --p4: rgb(130, 130, 138);
+            }
+            .bg-thumb[data-palette="aurora"] {
+                --p1: rgb(40, 220, 150);
+                --p2: rgb(130, 90, 255);
+                --p3: rgb(30, 180, 200);
+                --p4: rgb(190, 100, 240);
+            }
+            .bg-thumb[data-palette="sunset"] {
+                --p1: rgb(255, 120, 60);
+                --p2: rgb(190, 70, 200);
+                --p3: rgb(255, 80, 120);
+                --p4: rgb(255, 190, 90);
+            }
+            .bg-thumb[data-palette="neon"] {
+                --p1: rgb(255, 50, 180);
+                --p2: rgb(0, 210, 255);
+                --p3: rgb(150, 70, 255);
+                --p4: rgb(60, 255, 220);
+            }
+            .bg-thumb[data-palette="crimson"] {
+                --p1: rgb(230, 30, 50);
+                --p2: rgb(160, 20, 60);
+                --p3: rgb(255, 80, 70);
+                --p4: rgb(200, 40, 90);
+            }
+            #bg-palette {
+                margin: 16px 0 0;
             }
             .hint {
                 display: flex;
@@ -1950,8 +2038,145 @@
                             ><span class="bg-name">Your image</span></label
                         >
                     </div>
+                    <fieldset class="group" id="bg-palette">
+                        <legend>Colors</legend>
+                        <div class="bg-grid">
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="original"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="original"
+                                ></span
+                                ><span class="bg-name">Original</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="ocean"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="ocean"
+                                ></span
+                                ><span class="bg-name">Ocean</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="forest"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="forest"
+                                ></span
+                                ><span class="bg-name">Forest</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="violet"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="violet"
+                                ></span
+                                ><span class="bg-name">Violet</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="rose"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="rose"
+                                ></span
+                                ><span class="bg-name">Rose</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="ember"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="ember"
+                                ></span
+                                ><span class="bg-name">Ember</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="gold"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="gold"
+                                ></span
+                                ><span class="bg-name">Gold</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="mono"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="mono"
+                                ></span
+                                ><span class="bg-name">Mono</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="aurora"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="aurora"
+                                ></span
+                                ><span class="bg-name">Aurora</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="sunset"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="sunset"
+                                ></span
+                                ><span class="bg-name">Sunset</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="neon"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="neon"
+                                ></span
+                                ><span class="bg-name">Neon</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="crimson"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="crimson"
+                                ></span
+                                ><span class="bg-name">Crimson</span></label
+                            >
+                        </div>
+                    </fieldset>
                     <label class="switch-row"
-                        ><span>A different one on every new tab</span
+                        ><span>A new background on every tab</span
                         ><span class="switch"
                             ><input
                                 type="checkbox"

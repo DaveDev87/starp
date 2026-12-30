@@ -21,14 +21,200 @@
   const TAU = Math.PI * 2;
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // Colors come from the --scene-* CSS custom properties. The background is
-  // always dark, independent of the page theme (which only styles the UI).
+  // ---------------------------------------------------------------------------
+  // Palettes: the scenePalette setting. "original" keeps the colors each scene
+  // was designed with; the others recolor every scene from one hue or a mix.
+  // Values are "r, g, b" so scenes can add their own opacity.
+  // ---------------------------------------------------------------------------
+  const ORIGINAL = {
+    star: "", // "" means --scene-star-rgb
+    nebula: ["90, 110, 220", "140, 90, 210"],
+    orbs: ["110, 140, 255", "170, 110, 255", "70, 190, 255", "255, 120, 200"],
+    circuit: {
+      mask: "14, 40, 38",
+      halo: "60, 130, 130",
+      trace: "100, 170, 175",
+      pad: "110, 175, 180",
+      pin: "120, 180, 185",
+      chip: "120, 150, 170",
+      spark: "130, 220, 255",
+      core: "235, 250, 255",
+    },
+    dust: "150, 200, 255",
+    ascii: ["200, 210, 235", "220, 228, 250"],
+    blocks: [
+      "57, 72, 46",
+      "103, 133, 73",
+      "158, 206, 106",
+      "187, 221, 151",
+      "218, 236, 198",
+    ],
+  };
+
+  // star: near-white tint. glow: four hues for soft light. shades: five steps
+  // from dim to bright, which may shift hue.
+  const tinted = (star, glow, shades) => ({
+    star,
+    nebula: [glow[0], glow[1]],
+    orbs: glow,
+    circuit: {
+      // Covers the whole board, so darker than any shade.
+      mask: shades[0]
+        .split(", ")
+        .map((c) => Math.round(c * 0.4))
+        .join(", "),
+      halo: shades[1],
+      trace: shades[2],
+      pad: shades[2],
+      pin: shades[2],
+      chip: shades[2],
+      spark: shades[3],
+      core: shades[4],
+    },
+    dust: shades[3],
+    ascii: [shades[3], shades[4]],
+    blocks: shades,
+  });
+
+  // Swatches in newtab.html (.bg-thumb[data-palette]) mirror the glow colors.
+  const PALETTES = {
+    original: ORIGINAL,
+    ocean: tinted(
+      "205, 235, 255",
+      ["40, 120, 255", "0, 190, 220", "60, 150, 255", "80, 230, 210"],
+      [
+        "26, 64, 84",
+        "38, 112, 148",
+        "64, 178, 220",
+        "128, 210, 238",
+        "204, 238, 250",
+      ],
+    ),
+    forest: tinted(
+      "220, 250, 225",
+      ["40, 180, 110", "130, 200, 70", "30, 170, 150", "190, 220, 90"],
+      [
+        "40, 72, 50",
+        "66, 128, 84",
+        "104, 200, 130",
+        "156, 224, 168",
+        "212, 242, 216",
+      ],
+    ),
+    violet: tinted(
+      "232, 222, 255",
+      ["130, 90, 255", "200, 90, 255", "95, 100, 255", "240, 120, 240"],
+      [
+        "58, 46, 88",
+        "104, 80, 164",
+        "164, 126, 245",
+        "196, 170, 250",
+        "228, 216, 255",
+      ],
+    ),
+    rose: tinted(
+      "255, 225, 234",
+      ["255, 90, 150", "255, 130, 120", "210, 80, 190", "255, 170, 190"],
+      [
+        "84, 42, 62",
+        "150, 68, 104",
+        "240, 112, 160",
+        "248, 164, 194",
+        "255, 216, 228",
+      ],
+    ),
+    ember: tinted(
+      "255, 228, 210",
+      ["255, 90, 50", "255, 150, 50", "220, 50, 70", "255, 190, 90"],
+      [
+        "88, 44, 28",
+        "156, 74, 40",
+        "244, 122, 62",
+        "250, 170, 118",
+        "255, 220, 194",
+      ],
+    ),
+    gold: tinted(
+      "255, 242, 210",
+      ["240, 180, 50", "255, 140, 40", "210, 200, 80", "255, 215, 120"],
+      [
+        "80, 64, 30",
+        "144, 114, 46",
+        "226, 184, 76",
+        "238, 208, 130",
+        "250, 236, 196",
+      ],
+    ),
+    mono: tinted(
+      "240, 240, 240",
+      ["150, 150, 160", "110, 110, 118", "190, 190, 198", "130, 130, 138"],
+      [
+        "56, 56, 58",
+        "108, 108, 112",
+        "170, 170, 174",
+        "204, 204, 208",
+        "236, 236, 238",
+      ],
+    ),
+    aurora: tinted(
+      "215, 255, 240",
+      ["40, 220, 150", "130, 90, 255", "30, 180, 200", "190, 100, 240"],
+      [
+        "48, 48, 92",
+        "40, 116, 128",
+        "60, 206, 154",
+        "140, 236, 190",
+        "218, 252, 234",
+      ],
+    ),
+    sunset: tinted(
+      "255, 230, 220",
+      ["255, 120, 60", "190, 70, 200", "255, 80, 120", "255, 190, 90"],
+      [
+        "70, 40, 92",
+        "152, 58, 118",
+        "244, 100, 104",
+        "255, 168, 98",
+        "255, 226, 176",
+      ],
+    ),
+    neon: tinted(
+      "225, 240, 255",
+      ["255, 50, 180", "0, 210, 255", "150, 70, 255", "60, 255, 220"],
+      [
+        "58, 36, 96",
+        "136, 48, 164",
+        "240, 70, 190",
+        "90, 220, 255",
+        "206, 246, 255",
+      ],
+    ),
+    crimson: tinted(
+      "255, 220, 216",
+      ["230, 30, 50", "160, 20, 60", "255, 80, 70", "200, 40, 90"],
+      [
+        "76, 28, 34",
+        "140, 38, 48",
+        "224, 58, 68",
+        "244, 126, 126",
+        "255, 208, 204",
+      ],
+    ),
+  };
+  let paletteName = "original";
+  let palette = ORIGINAL;
+
+  // The backdrop and default star color come from the --scene-* CSS custom
+  // properties. The background is always dark, independent of the page theme
+  // (which only styles the UI) and of the palette.
   const theme = {};
   function readTheme() {
+    paletteName = window.Starp?.settings.scenePalette ?? "original";
+    palette = PALETTES[paletteName] ?? ORIGINAL;
     const cs = getComputedStyle(document.documentElement);
     const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
     theme.bg = v("--scene-bg", "#07080d");
-    theme.starRgb = v("--scene-star-rgb", "225, 232, 255");
+    theme.starRgb = palette.star || v("--scene-star-rgb", "225, 232, 255");
     // Same color, fully transparent: gradients that fade to "transparent"
     // would otherwise blend through black and leave a gray band.
     ctx.fillStyle = theme.bg; // normalizes any CSS color to #rrggbb
@@ -88,7 +274,7 @@
       lctx.fillRect(0, 0, w, h);
 
       // Faint nebula glow.
-      const tints = ["90, 110, 220", "140, 90, 210"];
+      const tints = palette.nebula;
       const glowA = 0.09;
       for (let i = 0; i < 3; i++) {
         const cx = w * (0.15 + rand() * 0.7);
@@ -236,12 +422,7 @@
   // ---------------------------------------------------------------------------
   function Orbs() {
     const COUNT = 7;
-    const PALETTE = [
-      "110, 140, 255",
-      "170, 110, 255",
-      "70, 190, 255",
-      "255, 120, 200",
-    ];
+    const PALETTE = palette.orbs;
     const SPRITE = 256;
     const MOTES_MAX = 160;
     const MOTE_AREA = 9000;
@@ -282,9 +463,8 @@
       orr = new Float32Array(COUNT);
 
     function buildSprites() {
-      const palette = PALETTE;
       const peak = 0.5;
-      sprites = palette.map((c) => {
+      sprites = PALETTE.map((c) => {
         const s = document.createElement("canvas");
         s.width = s.height = SPRITE;
         const sc = s.getContext("2d");
@@ -469,7 +649,8 @@
   function Circuit() {
     const G = 18; // grid pitch, px
     const DIRS = [1, 0, 1, 1, 0, 1, -1, 1, -1, 0, -1, -1, 0, -1, 1, -1];
-    const SPARK = "130, 220, 255";
+    const C = palette.circuit;
+    const SPARK = C.spark;
     const SEGS = 5; // tail fade steps
     const TAIL_STYLE = Array.from(
       { length: SEGS },
@@ -485,7 +666,7 @@
       glow.width = glow.height = S;
       const gc = glow.getContext("2d");
       const g = gc.createRadialGradient(r, r, 0, r, r, r);
-      g.addColorStop(0, "rgba(235, 250, 255, 0.95)");
+      g.addColorStop(0, `rgba(${C.core}, 0.95)`);
       g.addColorStop(0.15, `rgba(${SPARK}, 0.6)`);
       g.addColorStop(0.45, `rgba(${SPARK}, 0.14)`);
       g.addColorStop(1, `rgba(${SPARK}, 0)`);
@@ -641,8 +822,8 @@
       b.setTransform(dprScale, 0, 0, dprScale, 0, 0);
       b.fillStyle = theme.bg;
       b.fillRect(0, 0, w, h);
-      // Faint green-teal tint of solder mask.
-      b.fillStyle = "rgba(14, 40, 38, 0.35)";
+      // Faint tint of solder mask.
+      b.fillStyle = `rgba(${C.mask}, 0.35)`;
       b.fillRect(0, 0, w, h);
       b.lineJoin = b.lineCap = "round";
 
@@ -652,10 +833,10 @@
         b.moveTo(p[0], p[1]);
         for (let i = 2; i < p.length; i += 2) b.lineTo(p[i], p[i + 1]);
       }
-      b.strokeStyle = "rgba(60, 130, 130, 0.16)";
+      b.strokeStyle = `rgba(${C.halo}, 0.16)`;
       b.lineWidth = 4;
       b.stroke();
-      b.strokeStyle = "rgba(100, 170, 175, 0.26)";
+      b.strokeStyle = `rgba(${C.trace}, 0.26)`;
       b.lineWidth = 1.4;
       b.stroke();
 
@@ -674,7 +855,7 @@
         b.arc(p[n - 2], p[n - 1], 3.2, 0, TAU);
         holes.push(p[n - 2], p[n - 1]);
       }
-      b.fillStyle = "rgba(110, 175, 180, 0.32)";
+      b.fillStyle = `rgba(${C.pad}, 0.32)`;
       b.fill();
       b.beginPath();
       for (let i = 0; i < holes.length; i += 2) {
@@ -690,7 +871,7 @@
           cw = chips[i + 2] * G + G * 0.7,
           ch = chips[i + 3] * G + G * 0.7;
         // Pins: short stubs from the body to the first grid cell outside.
-        b.fillStyle = "rgba(120, 180, 185, 0.35)";
+        b.fillStyle = `rgba(${C.pin}, 0.35)`;
         for (let gx = chips[i] + 1; gx < chips[i] + chips[i + 2]; gx++) {
           const px = ox + gx * G;
           b.fillRect(px - 2, y - G * 0.65, 4, G * 0.65);
@@ -710,11 +891,11 @@
         b.beginPath();
         b.roundRect(x, y, cw, ch, 3);
         b.fill();
-        b.strokeStyle = "rgba(120, 150, 170, 0.22)";
+        b.strokeStyle = `rgba(${C.chip}, 0.22)`;
         b.lineWidth = 1;
         b.stroke();
         // Pin-1 dimple.
-        b.fillStyle = "rgba(120, 150, 170, 0.18)";
+        b.fillStyle = `rgba(${C.chip}, 0.18)`;
         b.beginPath();
         b.arc(x + 7, y + 7, 2.2, 0, TAU);
         b.fill();
@@ -874,7 +1055,7 @@
       Z_FAR = 14;
     const HORIZON = 0.4; // screen fraction
     const BUCKETS = 7;
-    const DUST = "150, 200, 255";
+    const DUST = palette.dust;
     // Swells: amplitude, wavenumber, direction (rad), angular speed.
     const SWELLS = [
       [0.16, 1.5, 0.25, 0.75],
@@ -1115,14 +1296,15 @@
   // ---------------------------------------------------------------------------
   function Donuts() {
     const RAMP = ".,-~:;=!*#$@"; // by luminance, dark to bright
+    const [INK, INK_HI] = palette.ascii;
     const grid = AsciiGrid({
       fontPx: 15,
       line: 17,
       tones: [
-        "rgba(200, 210, 235, 0.13)",
-        "rgba(200, 210, 235, 0.26)",
-        "rgba(200, 210, 235, 0.42)",
-        "rgba(220, 228, 250, 0.62)",
+        `rgba(${INK}, 0.13)`,
+        `rgba(${INK}, 0.26)`,
+        `rgba(${INK}, 0.42)`,
+        `rgba(${INK_HI}, 0.62)`,
       ],
       rimTones: [0, 0, 0, 1],
     });
@@ -1245,21 +1427,15 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Blocks (after omarchy.org): a grid of square pixels in shades of green,
-  // dense toward the edges and clear in the middle, flickering on and off as
+  // Blocks (after omarchy.org): a grid of square pixels in shades of one
+  // color (green by default), dense toward the edges and clear in the middle, flickering on and off as
   // slow waves and per-cell twinkles cross a threshold.
   // ---------------------------------------------------------------------------
   function Blocks() {
     const PITCH = 20;
     const CELL = 10;
     // Dim to bright; the dim shades show most often.
-    const SHADES = [
-      "rgb(57, 72, 46)",
-      "rgb(103, 133, 73)",
-      "rgb(158, 206, 106)",
-      "rgb(187, 221, 151)",
-      "rgb(218, 236, 198)",
-    ];
+    const SHADES = palette.blocks.map((c) => `rgb(${c})`);
     const NS = SHADES.length;
     const ON = 0.62; // field value where a cell lights up
     const STEP = 0.17; // field range per shade
@@ -1431,6 +1607,15 @@
     render(0);
   }
 
+  // Scenes read the palette when they are built, so a new one means a rebuild.
+  // The clock carries on, so slow motion doesn't jump back to its start.
+  function recolor() {
+    readTheme();
+    scene = SCENES[sceneName]();
+    size();
+    render(0);
+  }
+
   let resizeTimer = 0;
   window.addEventListener(
     "resize",
@@ -1598,7 +1783,8 @@
     });
   }
   if (window.Starp)
-    Starp.onSettings(() => {
+    Starp.onSettings((s) => {
+      if (s.scenePalette !== paletteName) recolor();
       if (Starp.background !== wanted) choose(Starp.background);
     });
   start();
