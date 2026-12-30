@@ -320,8 +320,6 @@
     const urls = dashUrls(f);
     if (!urls.length) return fallbackIconEl(f, name, cls);
     const img = el("img", cls + " dash");
-    // Same CORS mode as iconColor's copy, so both share one cached response.
-    img.crossOrigin = "anonymous";
     img.src = urls[0];
     img.alt = "";
     img.decoding = "async";
@@ -379,7 +377,6 @@
     } else {
       a.append(iconEl(f, name, "ico"), nameEl);
     }
-    spotFromItems(a, [f]);
 
     li.append(
       a,
@@ -450,74 +447,8 @@
     }
 
     card.append(head, grid);
-    spotFromItems(card, t.items.slice(0, shown));
     li.append(card);
     return li;
-  }
-
-  // ---------- Icon colors (hover borders) ----------
-  // An icon's dominant color: the average of its opaque pixels, weighted
-  // toward saturated ones so grey/white backgrounds don't wash it out.
-  // null for monochrome icons, letters or load failures. Read from the base
-  // Dashboard Icon (variants only swap greys), else the favicon.
-  const iconColors = new Map(); // icon src -> Promise<string|null>
-  function iconColor(f) {
-    const src = dashUrls(f).at(-1) ?? (hasChrome ? faviconUrl(f.url) : null);
-    if (!src) return Promise.resolve(null);
-    let p = iconColors.get(src);
-    if (p) return p;
-    p = new Promise((resolve) => {
-      const img = new Image();
-      // jsDelivr allows CORS, so the canvas stays readable.
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        try {
-          const N = 16;
-          const c = document.createElement("canvas");
-          c.width = c.height = N;
-          const ctx = c.getContext("2d", { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0, N, N);
-          const d = ctx.getImageData(0, 0, N, N).data;
-          let r = 0,
-            g = 0,
-            b = 0,
-            w = 0;
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 128) continue;
-            const max = Math.max(d[i], d[i + 1], d[i + 2]);
-            const min = Math.min(d[i], d[i + 1], d[i + 2]);
-            const sat = max ? (max - min) / max : 0;
-            if (sat < 0.25 || max < 40) continue; // grey, white or near-black
-            const k = sat * sat;
-            r += d[i] * k;
-            g += d[i + 1] * k;
-            b += d[i + 2] * k;
-            w += k;
-          }
-          resolve(
-            w
-              ? `rgb(${Math.round(r / w)} ${Math.round(g / w)} ${Math.round(b / w)})`
-              : null,
-          );
-        } catch {
-          resolve(null);
-        }
-      };
-      img.onerror = () => resolve(null);
-      img.src = src;
-    });
-    iconColors.set(src, p);
-    return p;
-  }
-
-  // Color a card's hover border with its shortcuts' main favicon color (a
-  // favorite: its own; a tile: the first visible one with a usable color).
-  // None keeps the accent.
-  function spotFromItems(card, items) {
-    Promise.all(items.map(iconColor)).then((list) => {
-      const color = list.find(Boolean);
-      if (color) card.style.setProperty("--spot-tint", color);
-    });
   }
 
   // The add buttons are empty slots shaped like what they create in the

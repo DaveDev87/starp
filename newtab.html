@@ -756,7 +756,7 @@
                     background-color var(--hover-in),
                     border-color var(--hover-in);
                 background: var(--tile-hover);
-                border-color: var(--spot-tint, var(--accent));
+                border-color: var(--accent);
             }
             .fav > .tile:focus-visible {
                 outline: 2px solid var(--accent);
@@ -930,7 +930,7 @@
             }
             .tcard:hover {
                 transition: border-color var(--hover-in);
-                border-color: var(--spot-tint, var(--accent));
+                border-color: var(--accent);
             }
             .thead {
                 display: flex;
@@ -1111,11 +1111,6 @@
             input:is([type="radio"], [type="checkbox"], [type="range"]) {
                 cursor: default;
             }
-
-            /* ---------- Hover border ----------
-               Flat surfaces: hovering a card or favorite paints its border
-               solid in its favicon color (--spot-tint, set by app.js), or the
-               accent when there is none. */
 
             /* ---------- Drag & drop ---------- */
             .is-dragging .fav .ctl {
