@@ -288,6 +288,7 @@
   const darkScheme = matchMedia("(prefers-color-scheme: dark)");
   const darkTiles = () =>
     Starp.settings.theme === "dark" ||
+    Starp.settings.theme === "palette" ||
     (Starp.settings.theme === "auto" && darkScheme.matches);
 
   // Dashboard Icon URLs for a shortcut, best first: the theme's variant, then

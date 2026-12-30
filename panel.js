@@ -96,11 +96,12 @@
 
   const paletteGroup = document.getElementById("bg-palette");
 
-  // The image note shows only with an image, the scene colors only without.
+  // The image note shows only with an image. The colors apply to the drawn
+  // scenes and to the "palette" theme, so they hide when neither is in use.
   function updateBackgroundOptions() {
     const isImage = Starp.background === "image";
     imageHint.hidden = !isImage;
-    paletteGroup.hidden = isImage;
+    paletteGroup.hidden = isImage && Starp.settings.theme !== "palette";
   }
 
   Starp.onSettings((s) => {

@@ -89,6 +89,150 @@
                 --well: #b8becb;
                 --shadow: none;
             }
+            /* Palette: a dark theme colored like the background. settings.js sets
+               data-tint to the scene palette, or to the scene itself for "original".
+               Tints run from dim to near white: the palettes copy steps 1, 2, 3 and
+               5 of their shades in backgrounds.js, the scenes echo their own colors.
+               Space's are the default, also used by the custom image. */
+            :root[data-theme="palette"] {
+                --tint-1: rgb(36, 44, 84);
+                --tint-2: rgb(66, 80, 156);
+                --tint-3: rgb(110, 140, 255);
+                --tint-4: rgb(225, 232, 255);
+                --tile: color-mix(in srgb, var(--tint-1) 65%, var(--scene-bg));
+                --tile-hover: color-mix(
+                    in srgb,
+                    var(--tint-1) 95%,
+                    var(--scene-bg)
+                );
+                --thumb-bg: color-mix(
+                    in srgb,
+                    var(--tint-1) 80%,
+                    var(--scene-bg)
+                );
+                --border: color-mix(
+                    in srgb,
+                    var(--tint-2) 80%,
+                    var(--scene-bg)
+                );
+                --text: color-mix(in srgb, var(--tint-4) 80%, white);
+                --muted: color-mix(in srgb, var(--tint-4) 62%, var(--tint-1));
+                --accent: color-mix(in srgb, var(--tint-3) 85%, var(--tint-4));
+                --on-accent: var(--scene-bg);
+                --surface: var(--tile);
+                --input-bg: color-mix(
+                    in srgb,
+                    var(--tint-1) 30%,
+                    var(--scene-bg)
+                );
+                --letter-bg: var(--tint-1);
+                --well: color-mix(in srgb, var(--tint-1) 80%, var(--scene-bg));
+                --on-scene: var(--text);
+                --on-scene-muted: var(--muted);
+                --on-scene-accent: var(--accent);
+            }
+            :root[data-theme="palette"][data-tint="orbs"] {
+                --tint-1: rgb(54, 40, 92);
+                --tint-2: rgb(98, 72, 166);
+                --tint-3: rgb(170, 110, 255);
+                --tint-4: rgb(230, 218, 255);
+            }
+            :root[data-theme="palette"][data-tint="circuit"] {
+                --tint-1: rgb(28, 62, 62);
+                --tint-2: rgb(60, 130, 130);
+                --tint-3: rgb(100, 170, 175);
+                --tint-4: rgb(235, 250, 255);
+            }
+            :root[data-theme="palette"][data-tint="waves"] {
+                --tint-1: rgb(34, 54, 78);
+                --tint-2: rgb(66, 100, 142);
+                --tint-3: rgb(150, 200, 255);
+                --tint-4: rgb(222, 238, 255);
+            }
+            :root[data-theme="palette"][data-tint="blocks"] {
+                --tint-1: rgb(57, 72, 46);
+                --tint-2: rgb(103, 133, 73);
+                --tint-3: rgb(158, 206, 106);
+                --tint-4: rgb(218, 236, 198);
+            }
+            :root[data-theme="palette"][data-tint="donuts"] {
+                --tint-1: rgb(48, 52, 64);
+                --tint-2: rgb(92, 100, 120);
+                --tint-3: rgb(200, 210, 235);
+                --tint-4: rgb(232, 238, 252);
+            }
+            :root[data-theme="palette"][data-tint="desert"] {
+                --tint-1: rgb(72, 40, 28);
+                --tint-2: rgb(134, 74, 44);
+                --tint-3: rgb(204, 122, 66);
+                --tint-4: rgb(255, 222, 176);
+            }
+            :root[data-theme="palette"][data-tint="ocean"] {
+                --tint-1: rgb(26, 64, 84);
+                --tint-2: rgb(38, 112, 148);
+                --tint-3: rgb(64, 178, 220);
+                --tint-4: rgb(204, 238, 250);
+            }
+            :root[data-theme="palette"][data-tint="forest"] {
+                --tint-1: rgb(40, 72, 50);
+                --tint-2: rgb(66, 128, 84);
+                --tint-3: rgb(104, 200, 130);
+                --tint-4: rgb(212, 242, 216);
+            }
+            :root[data-theme="palette"][data-tint="violet"] {
+                --tint-1: rgb(58, 46, 88);
+                --tint-2: rgb(104, 80, 164);
+                --tint-3: rgb(164, 126, 245);
+                --tint-4: rgb(228, 216, 255);
+            }
+            :root[data-theme="palette"][data-tint="rose"] {
+                --tint-1: rgb(84, 42, 62);
+                --tint-2: rgb(150, 68, 104);
+                --tint-3: rgb(240, 112, 160);
+                --tint-4: rgb(255, 216, 228);
+            }
+            :root[data-theme="palette"][data-tint="ember"] {
+                --tint-1: rgb(88, 44, 28);
+                --tint-2: rgb(156, 74, 40);
+                --tint-3: rgb(244, 122, 62);
+                --tint-4: rgb(255, 220, 194);
+            }
+            :root[data-theme="palette"][data-tint="gold"] {
+                --tint-1: rgb(80, 64, 30);
+                --tint-2: rgb(144, 114, 46);
+                --tint-3: rgb(226, 184, 76);
+                --tint-4: rgb(250, 236, 196);
+            }
+            :root[data-theme="palette"][data-tint="mono"] {
+                --tint-1: rgb(56, 56, 58);
+                --tint-2: rgb(108, 108, 112);
+                --tint-3: rgb(170, 170, 174);
+                --tint-4: rgb(236, 236, 238);
+            }
+            :root[data-theme="palette"][data-tint="aurora"] {
+                --tint-1: rgb(48, 48, 92);
+                --tint-2: rgb(40, 116, 128);
+                --tint-3: rgb(60, 206, 154);
+                --tint-4: rgb(218, 252, 234);
+            }
+            :root[data-theme="palette"][data-tint="sunset"] {
+                --tint-1: rgb(70, 40, 92);
+                --tint-2: rgb(152, 58, 118);
+                --tint-3: rgb(244, 100, 104);
+                --tint-4: rgb(255, 226, 176);
+            }
+            :root[data-theme="palette"][data-tint="neon"] {
+                --tint-1: rgb(58, 36, 96);
+                --tint-2: rgb(136, 48, 164);
+                --tint-3: rgb(240, 70, 190);
+                --tint-4: rgb(206, 246, 255);
+            }
+            :root[data-theme="palette"][data-tint="crimson"] {
+                --tint-1: rgb(76, 28, 34);
+                --tint-2: rgb(140, 38, 48);
+                --tint-3: rgb(224, 58, 68);
+                --tint-4: rgb(255, 208, 204);
+            }
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
@@ -1077,6 +1221,11 @@
                     overlay 0.2s allow-discrete,
                     display 0.2s allow-discrete;
             }
+            /* The palette theme colors the panel's controls too. */
+            :root[data-theme="palette"] #settings {
+                --accent: var(--on-scene-accent);
+                --on-accent: var(--scene-bg);
+            }
             #settings:popover-open {
                 display: flex;
             }
@@ -1911,6 +2060,12 @@
                                         name="theme"
                                         value="mist"
                                     /><span>Mist</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="theme"
+                                        value="palette"
+                                    /><span>Palette</span></label
                                 ><label
                                     ><input
                                         type="radio"

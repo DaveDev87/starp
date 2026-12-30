@@ -55,7 +55,7 @@ window.Starp = (() => {
   // Section visibility, as strings so they map straight onto data-* attributes.
   const TOGGLE = ["on", "off"];
   const OPTIONS = {
-    theme: ["dark", "light", "mist", "auto"],
+    theme: ["dark", "light", "mist", "palette", "auto"],
     background: [
       "space",
       "orbs",
@@ -148,6 +148,10 @@ window.Starp = (() => {
 
   function apply() {
     root.dataset.theme = settings.theme;
+    // What the "palette" theme takes its colors from: the scene palette, or
+    // with "original" the scene on screen.
+    root.dataset.tint =
+      settings.scenePalette === "original" ? background : settings.scenePalette;
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
     root.dataset.favSize = settings.favSize;
