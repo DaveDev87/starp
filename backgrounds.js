@@ -63,6 +63,7 @@
     },
     metal: {
       ink: "9, 9, 14",
+      paper: "244, 244, 248", // the light variant's clearing
       sheen: ["218, 218, 234", "112, 112, 134", "46, 46, 60"],
       rim: ["104, 66, 40", "246, 230, 208", "158, 194, 244", "46, 46, 92"],
       flare: ["206, 58, 44", "255, 206, 70"],
@@ -97,6 +98,10 @@
       ink: shades[0]
         .split(", ")
         .map((c) => Math.round(c * 0.16))
+        .join(", "),
+      paper: shades[4]
+        .split(", ")
+        .map((c) => Math.round(255 - (255 - c) * 0.3))
         .join(", "),
       sheen: [shades[4], shades[2], shades[0]],
       rim: [shades[1], shades[4], glow[0], shades[0]],
@@ -233,8 +238,8 @@
   let palette = ORIGINAL;
 
   // The backdrop and default star color come from the --scene-* CSS custom
-  // properties. The background is always dark, independent of the page theme
-  // (which only styles the UI) and of the palette.
+  // properties. The backdrop is always dark, independent of the page theme
+  // (which only styles the UI) and of the palette; a light scene paints its own.
   const theme = {};
   function readTheme() {
     paletteName = window.Starp?.settings.scenePalette ?? "original";
@@ -1967,25 +1972,26 @@
   // split into colors as if through a prism, then a bright sheen sinking back
   // to black. The field is only evaluated on a coarse grid and interpolated in
   // between, so a pixel costs one addition and one table lookup.
+  // The light variant is the same metal on white: only the ramp differs.
   // ---------------------------------------------------------------------------
   // Each page starts somewhere else in the flow. Kept outside the scene, so a
   // new palette recolors the shapes on screen instead of replacing them.
   const metalStart = Math.random() * 1000;
-  function Metal() {
+  function Metal(light) {
     const GRID = 4; // canvas pixels between field samples
     const MAX_PIXELS = 300000;
     const RAMP = 2048; // a power of two: phases wrap with a bit mask
     const MASK = RAMP - 1;
-    const DARK = 0.4; // the ramp's black, where the clearing rests
+    const REST = 0.4; // the ramp's flat stretch, which fills the clearing
     // How far out the metal starts and reaches full depth: 0 is the center of
     // the screen, 1 the middle of an edge.
     const INNER = 0.76;
     const OUTER = 1.12;
 
-    // Position in the cycle and color. Mostly dark, since the add buttons and
-    // the gear are drawn in light colors straight on the scene.
-    const { ink, sheen, rim, flare } = palette.metal;
-    const STOPS = [
+    // Position in the cycle and color. Mostly dark (or light, in the light
+    // variant), since the add buttons and the gear are drawn straight on it.
+    const { ink, paper, sheen, rim, flare } = palette.metal;
+    const DARK_STOPS = [
       [0, ink],
       [0.17, sheen[2]], // a dull reflection in the dark part
       [0.36, ink],
@@ -2001,7 +2007,29 @@
       [0.7, sheen[1]],
       [0.84, sheen[2]],
       [1, ink],
-    ].map(([at, c]) => [at, c.split(", ").map(Number)]);
+    ];
+    // The same colors met from the bright side.
+    const LIGHT_STOPS = [
+      [0, paper],
+      [0.17, sheen[0]],
+      [0.36, paper],
+      [0.45, paper],
+      [0.474, flare[1]],
+      [0.488, flare[0]],
+      [0.504, rim[3]],
+      [0.532, rim[2]],
+      [0.554, rim[1]],
+      [0.576, rim[0]],
+      [0.604, ink],
+      [0.625, ink],
+      [0.69, sheen[1]],
+      [0.8, sheen[0]],
+      [1, paper],
+    ];
+    const STOPS = (light ? LIGHT_STOPS : DARK_STOPS).map(([at, c]) => [
+      at,
+      c.split(", ").map(Number),
+    ]);
     const ramp = new Uint32Array(RAMP); // opaque pixels, as ImageData bytes
     const bytes = new Uint8ClampedArray(ramp.buffer);
     for (let i = 0, k = 0; i < RAMP; i++) {
@@ -2070,7 +2098,7 @@
           const bend = 0.3 * Math.sin(y * 2.6 + s * 0.13);
           for (let i = 0; i < cols; i++, o++) {
             if (!depth[o]) {
-              field[o] = RAMP * DARK;
+              field[o] = RAMP * REST;
               continue;
             }
             // Bend the plane, then lay waves on the bent coordinates: that is
@@ -2078,12 +2106,12 @@
             const x = gx[i];
             const u = x + bend + 0.1 * Math.sin(y * 4.3 - x * 1.7 + s * 0.19);
             const v = y + 0.22 * Math.sin(u * 2.9 - s * 0.11);
-            // Rising from the clearing's black, the field crosses the rim's
+            // Rising from the clearing's flat color, the field crosses the rim's
             // colors on its way out, so the metal ends in its own bright edge
             // instead of a fade.
             field[o] =
               RAMP *
-              (DARK +
+              (REST +
                 depth[o] *
                   (0.55 +
                     0.36 * Math.sin(u * 2.9 + v * 1.2 + s * 0.17) +
@@ -2139,7 +2167,8 @@
     blocks: Blocks,
     donuts: Donuts,
     desert: Desert,
-    metal: Metal,
+    metal: () => Metal(false),
+    "metal-light": () => Metal(true),
     plain: Plain,
   };
 

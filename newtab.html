@@ -19,6 +19,8 @@
                --on-scene*: text drawn straight on the background. */
             :root {
                 --scene-bg: #07080d;
+                /* what is behind things drawn on the scene */
+                --scene-base: var(--scene-bg);
                 --scene-star-rgb: 225, 232, 255;
                 --on-scene: #e8eaf0;
                 --on-scene-muted: #8a8fa3;
@@ -131,6 +133,21 @@
                 --on-scene-muted: var(--muted);
                 --on-scene-accent: var(--accent);
             }
+            /* Light scenes (data-scene-light, set by settings.js): whatever is
+               drawn straight on them turns dark. Independent of the theme,
+               which keeps styling the surfaces. After the palette theme, whose
+               --on-scene* it replaces. */
+            :root[data-scene-light] {
+                --scene-base: #f4f4f8;
+                --on-scene: #1a1d29;
+                --on-scene-muted: #5d6478;
+                --on-scene-accent: #3a66e8;
+            }
+            :root[data-theme="palette"][data-scene-light] {
+                --on-scene: color-mix(in srgb, var(--tint-1) 60%, black);
+                --on-scene-muted: color-mix(in srgb, var(--tint-1) 80%, black);
+                --on-scene-accent: color-mix(in srgb, var(--tint-2) 80%, black);
+            }
             :root[data-theme="palette"][data-tint="orbs"] {
                 --tint-1: rgb(54, 40, 92);
                 --tint-2: rgb(98, 72, 166);
@@ -167,7 +184,10 @@
                 --tint-3: rgb(204, 122, 66);
                 --tint-4: rgb(255, 222, 176);
             }
-            :root[data-theme="palette"][data-tint="metal"] {
+            :root[data-theme="palette"]:is(
+                    [data-tint="metal"],
+                    [data-tint="metal-light"]
+                ) {
                 --tint-1: rgb(42, 42, 56);
                 --tint-2: rgb(88, 90, 116);
                 --tint-3: rgb(158, 194, 244);
@@ -266,13 +286,17 @@
                surfaces fade: icons, text and borders stay crisp.
                --clear-step is how much one point of the slider clears. Light
                themes stop at 35%, as their dark text needs a light surface over
-               the dark scenes. */
+               the dark scenes. On a light scene dark themes stop too, at 20%:
+               their light text needs a dark surface. */
             :root {
                 --clear-step: 1%;
                 --card: var(--tile);
                 --card-hover: var(--tile-hover);
                 --card-thumb: var(--thumb-bg);
                 --card-well: var(--well);
+            }
+            :root[data-scene-light] {
+                --clear-step: 0.2%;
             }
             :root:is([data-theme="light"], [data-theme="mist"]) {
                 --clear-step: 0.35%;
@@ -409,7 +433,7 @@
             body {
                 margin: 0;
                 height: 100%;
-                background: var(--scene-bg);
+                background: var(--scene-base);
                 color: var(--text);
             }
             body {
@@ -576,11 +600,11 @@
             .add-btn {
                 /* At rest it is drawn straight on the background, so the
                    lines use the scene colors instead of the theme's. */
-                --add-base: var(--scene-bg);
+                --add-base: var(--scene-base);
                 --add-line: color-mix(
                     in srgb,
                     var(--on-scene) 65%,
-                    var(--scene-bg)
+                    var(--scene-base)
                 );
                 --add-fill: var(--card);
                 --arm: var(--arm-rest);
@@ -1268,7 +1292,7 @@
                 height: 40px;
                 border: 1px solid transparent;
             }
-            /* At rest it sits on the (always dark) background; on hover it gets
+            /* At rest it sits on the background scene; on hover it gets
                a themed tile surface, so the theme colors apply again. */
             #gear:not(:hover, :focus-visible) {
                 color: var(--on-scene-muted);
@@ -1310,7 +1334,7 @@
             }
             /* The palette theme colors the panel's controls too. */
             :root[data-theme="palette"] #settings {
-                --accent: var(--on-scene-accent);
+                --accent: color-mix(in srgb, var(--tint-3) 85%, var(--tint-4));
                 --on-accent: var(--scene-bg);
             }
             #settings:popover-open {
@@ -1608,6 +1632,7 @@
             }
             .bg-name {
                 font-size: 11.5px;
+                letter-spacing: -0.03em;
                 line-height: 1.2;
                 text-align: center;
                 color: var(--muted);
@@ -1740,6 +1765,22 @@
                     #707086 98%,
                     #2e2e3c 116%,
                     #09090e 130%
+                );
+            }
+            .bg-thumb[data-scene="metal-light"] {
+                background-image: radial-gradient(
+                    ellipse 74% 78% at 54% 46%,
+                    #f4f4f8 64%,
+                    #ffce46 68%,
+                    #ce3a2c 70%,
+                    #2e2e5c 72%,
+                    #9ec2f4 76%,
+                    #f6e6d0 79%,
+                    #684228 82%,
+                    #09090e 86%,
+                    #707086 96%,
+                    #dadaea 112%,
+                    #f4f4f8 130%
                 );
             }
             .bg-thumb[data-scene="image"] {
@@ -2465,6 +2506,17 @@
                                 value="metal"
                             /><span class="bg-thumb" data-scene="metal"></span
                             ><span class="bg-name">Metal</span></label
+                        >
+                        <label class="bg-opt"
+                            ><input
+                                type="radio"
+                                name="background"
+                                value="metal-light"
+                            /><span
+                                class="bg-thumb"
+                                data-scene="metal-light"
+                            ></span
+                            ><span class="bg-name">Metal light</span></label
                         >
                         <label class="bg-opt"
                             ><input

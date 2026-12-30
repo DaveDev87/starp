@@ -65,6 +65,7 @@ window.Starp = (() => {
       "donuts",
       "desert",
       "metal",
+      "metal-light",
       "image",
     ],
     // Colors of the drawn backgrounds (PALETTES in backgrounds.js). "original"
@@ -142,11 +143,22 @@ window.Starp = (() => {
   // The background this page shows. With bgShuffle on, each new tab picks a
   // random scene (never the custom image, and not the one the last tab got);
   // the saved setting is left alone, so turning shuffle off goes back to it.
+  // Light scenes only come up with a light theme, so a dark setup never opens
+  // on a white page.
   const SHUFFLE = OPTIONS.background.filter((b) => b !== "image");
+  const LIGHT_SCENES = new Set(["metal-light"]);
+  const lightTheme = () =>
+    settings.theme === "light" ||
+    settings.theme === "mist" ||
+    (settings.theme === "auto" &&
+      matchMedia("(prefers-color-scheme: light)").matches);
   function pickBackground() {
     if (settings.bgShuffle !== "on") return settings.background;
     const last = read("bgLast", "");
-    const pool = SHUFFLE.filter((b) => b !== last);
+    const light = lightTheme();
+    const pool = SHUFFLE.filter(
+      (b) => b !== last && (light || !LIGHT_SCENES.has(b)),
+    );
     const pick = pool[Math.floor(Math.random() * pool.length)];
     try {
       localStorage.setItem("bgLast", JSON.stringify(pick));
@@ -170,6 +182,8 @@ window.Starp = (() => {
     // with "original" the scene on screen.
     root.dataset.tint =
       settings.scenePalette === "original" ? background : settings.scenePalette;
+    // Flips the colors of whatever is drawn straight on the scene.
+    root.toggleAttribute("data-scene-light", LIGHT_SCENES.has(background));
     root.dataset.shape = settings.shape;
     applySurfaces(settings);
     root.dataset.addStyle = settings.addStyle;
