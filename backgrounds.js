@@ -61,6 +61,12 @@
       ],
       dust: "255, 206, 150",
     },
+    metal: {
+      ink: "9, 9, 14",
+      sheen: ["218, 218, 234", "112, 112, 134", "46, 46, 60"],
+      rim: ["104, 66, 40", "246, 230, 208", "158, 194, 244", "46, 46, 92"],
+      flare: ["206, 58, 44", "255, 206, 70"],
+    },
   };
 
   // star: near-white tint. glow: four hues for soft light. shades: five steps
@@ -87,6 +93,15 @@
     ascii: [shades[3], shades[4]],
     blocks: shades,
     desert: { sky: glow[0], sun: shades[4], sand: shades, dust: shades[3] },
+    metal: {
+      ink: shades[0]
+        .split(", ")
+        .map((c) => Math.round(c * 0.16))
+        .join(", "),
+      sheen: [shades[4], shades[2], shades[0]],
+      rim: [shades[1], shades[4], glow[0], shades[0]],
+      flare: [glow[1], glow[3]],
+    },
   });
 
   // Swatches in newtab.html (.bg-thumb[data-palette]) mirror the glow colors.
@@ -1946,6 +1961,157 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Metal: liquid chrome (after adamperlis.com) pooled around the edges of the
+  // screen, with a dark clearing for the tiles. A smooth field, folded by a
+  // few slow sines, runs through a repeating color ramp: black, a thin rim
+  // split into colors as if through a prism, then a bright sheen sinking back
+  // to black. The field is only evaluated on a coarse grid and interpolated in
+  // between, so a pixel costs one addition and one table lookup.
+  // ---------------------------------------------------------------------------
+  // Each page starts somewhere else in the flow. Kept outside the scene, so a
+  // new palette recolors the shapes on screen instead of replacing them.
+  const metalStart = Math.random() * 1000;
+  function Metal() {
+    const GRID = 4; // canvas pixels between field samples
+    const MAX_PIXELS = 300000;
+    const RAMP = 2048; // a power of two: phases wrap with a bit mask
+    const MASK = RAMP - 1;
+    const DARK = 0.4; // the ramp's black, where the clearing rests
+    // How far out the metal starts and reaches full depth: 0 is the center of
+    // the screen, 1 the middle of an edge.
+    const INNER = 0.76;
+    const OUTER = 1.12;
+
+    // Position in the cycle and color. Mostly dark, since the add buttons and
+    // the gear are drawn in light colors straight on the scene.
+    const { ink, sheen, rim, flare } = palette.metal;
+    const STOPS = [
+      [0, ink],
+      [0.17, sheen[2]], // a dull reflection in the dark part
+      [0.36, ink],
+      [0.45, ink],
+      [0.482, rim[0]],
+      [0.505, rim[1]],
+      [0.527, rim[2]],
+      [0.56, rim[3]],
+      [0.574, flare[0]],
+      [0.586, flare[1]],
+      [0.604, sheen[0]],
+      [0.62, sheen[0]],
+      [0.7, sheen[1]],
+      [0.84, sheen[2]],
+      [1, ink],
+    ].map(([at, c]) => [at, c.split(", ").map(Number)]);
+    const ramp = new Uint32Array(RAMP); // opaque pixels, as ImageData bytes
+    const bytes = new Uint8ClampedArray(ramp.buffer);
+    for (let i = 0, k = 0; i < RAMP; i++) {
+      const p = i / RAMP;
+      while (p >= STOPS[k + 1][0]) k++;
+      const [p0, a] = STOPS[k],
+        [p1, b] = STOPS[k + 1];
+      const f = (p - p0) / (p1 - p0);
+      // Between linear, which shows creases, and smooth, which shows stripes.
+      const e = f + (f * f * (3 - 2 * f) - f) * 0.4;
+      for (let c = 0; c < 3; c++) bytes[i * 4 + c] = a[c] + (b[c] - a[c]) * e;
+      bytes[i * 4 + 3] = 255;
+    }
+
+    let pw = 0,
+      ph = 0, // canvas size in its own pixels
+      cols = 0,
+      rows = 0,
+      field, // ramp position at each grid point
+      depth, // how much metal there is at each grid point, 0 in the clearing
+      gx,
+      gy, // grid coordinates, centered, in units of the short side
+      image,
+      pixels;
+
+    return {
+      // Slow and soft: 30fps at reduced resolution, upscaled by the GPU.
+      fps: 30,
+      get scale() {
+        return Math.min(
+          0.5,
+          Math.sqrt(MAX_PIXELS / (window.innerWidth * window.innerHeight)),
+        );
+      },
+
+      resize(w, h) {
+        pw = canvas.width;
+        ph = canvas.height;
+        cols = Math.ceil(pw / GRID) + 1;
+        rows = Math.ceil(ph / GRID) + 1;
+        field = new Float32Array(cols * rows);
+        gx = new Float32Array(cols);
+        gy = new Float32Array(rows);
+        const unit = Math.min(w, h) * dprScale;
+        for (let i = 0; i < cols; i++) gx[i] = (i * GRID - pw / 2) / unit;
+        for (let j = 0; j < rows; j++) gy[j] = (j * GRID - ph / 2) / unit;
+        depth = new Float32Array(cols * rows);
+        for (let j = 0, o = 0; j < rows; j++) {
+          const y = (gy[j] * unit * 2) / ph;
+          for (let i = 0; i < cols; i++, o++) {
+            const x = (gx[i] * unit * 2) / pw;
+            // A rounded rectangle, so the metal follows the screen's shape.
+            const r = Math.sqrt(Math.sqrt(x * x * x * x + y * y * y * y));
+            const f = Math.min(1, Math.max(0, (r - INNER) / (OUTER - INNER)));
+            depth[o] = f * f * (3 - 2 * f);
+          }
+        }
+        image = ctx.createImageData(pw, ph);
+        pixels = new Uint32Array(image.data.buffer);
+      },
+
+      draw(t) {
+        const s = metalStart + t;
+        for (let j = 0, o = 0; j < rows; j++) {
+          const y = gy[j];
+          const bend = 0.3 * Math.sin(y * 2.6 + s * 0.13);
+          for (let i = 0; i < cols; i++, o++) {
+            if (!depth[o]) {
+              field[o] = RAMP * DARK;
+              continue;
+            }
+            // Bend the plane, then lay waves on the bent coordinates: that is
+            // what makes the bands pinch, fold and close into islands.
+            const x = gx[i];
+            const u = x + bend + 0.1 * Math.sin(y * 4.3 - x * 1.7 + s * 0.19);
+            const v = y + 0.22 * Math.sin(u * 2.9 - s * 0.11);
+            // Rising from the clearing's black, the field crosses the rim's
+            // colors on its way out, so the metal ends in its own bright edge
+            // instead of a fade.
+            field[o] =
+              RAMP *
+              (DARK +
+                depth[o] *
+                  (0.55 +
+                    0.36 * Math.sin(u * 2.9 + v * 1.2 + s * 0.17) +
+                    0.28 * Math.sin(v * 3.8 - u * 1.9 - s * 0.14)));
+          }
+        }
+
+        for (let y = 0, p = 0; y < ph; y++) {
+          const j = (y / GRID) | 0;
+          const fy = y / GRID - j;
+          let o = j * cols;
+          let left = field[o] + (field[o + cols] - field[o]) * fy;
+          for (let x = 0; x < pw; o++) {
+            const right =
+              field[o + 1] + (field[o + cols + 1] - field[o + 1]) * fy;
+            const step = (right - left) / GRID;
+            const end = Math.min(x + GRID, pw);
+            for (let f = left; x < end; x++, f += step)
+              pixels[p++] = ramp[f & MASK];
+            left = right;
+          }
+        }
+        ctx.putImageData(image, 0, 0);
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   // Blank canvas under a custom image: one frame, then the loop stays off.
@@ -1973,6 +2139,7 @@
     blocks: Blocks,
     donuts: Donuts,
     desert: Desert,
+    metal: Metal,
     plain: Plain,
   };
 

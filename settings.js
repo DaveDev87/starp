@@ -64,6 +64,7 @@ window.Starp = (() => {
       "blocks",
       "donuts",
       "desert",
+      "metal",
       "image",
     ],
     // Colors of the drawn backgrounds (PALETTES in backgrounds.js). "original"

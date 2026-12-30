@@ -74,6 +74,7 @@ A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally
 - Take colors from `palette` (the `scenePalette` setting), never literals. `PALETTES` holds `original`, each scene's own colors, plus one-hue and mixed-hue palettes built by `tinted()`. A scene reads it once when built; changing the palette rebuilds the scene (`recolor`). A new scene needs its colors in both `ORIGINAL` and `tinted()`. A new palette also needs an entry in `OPTIONS.scenePalette`, a radio, a `.bg-thumb[data-palette]` swatch and a `[data-tint]` rule. A new scene needs a `[data-tint]` rule too, for `original`. The custom image ignores the palette, so its picker is hidden then, unless the `palette` theme uses it.
 - Draw in CSS pixels. After changing the context transform, restore it to `dprScale`.
 - Avoid per-frame allocations: preallocate typed arrays and batch draws into opacity buckets, as the existing scenes do.
+- A scene that computes every pixel (`Metal`) lowers its `scale` to cap the pixel count, evaluates the expensive math on a coarse grid, and maps the interpolated value through a precomputed color ramp.
 - The first frame must be complete and cheap, and a resize must not reshuffle it (Chrome often resizes a new tab right after opening it): seed pre-rendered randomness, and keep per-element math in tables, as `Desert` does.
 - With reduced motion, only one still frame is rendered (`clock = 10`), so a scene must look complete without animating.
 
