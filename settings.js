@@ -82,6 +82,7 @@ window.Starp = (() => {
       "neon",
       "crimson",
     ],
+    shape: ["brutalist", "rounded"],
     // Percent and pixels, as strings like every other option. The sliders in
     // newtab.html must use the same steps.
     transparency: Array.from({ length: 21 }, (_, i) => String(i * 5)),
@@ -103,6 +104,7 @@ window.Starp = (() => {
     theme: "dark",
     background: "space",
     scenePalette: "original",
+    shape: "brutalist",
     transparency: "0",
     blur: "0",
     addStyle: "ghost",
@@ -167,6 +169,7 @@ window.Starp = (() => {
     // with "original" the scene on screen.
     root.dataset.tint =
       settings.scenePalette === "original" ? background : settings.scenePalette;
+    root.dataset.shape = settings.shape;
     applySurfaces(settings);
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
