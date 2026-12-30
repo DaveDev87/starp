@@ -1446,6 +1446,15 @@
                 background-color: #07080d;
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='6' fill='%23dce4fa'><text x='-2' y='24' fill-opacity='.3'>,~:;=</text><text x='-2' y='31' fill-opacity='.55'>!*%23 :</text><text x='-2' y='38' fill-opacity='.4'>=*$@.</text><text x='-2' y='45' fill-opacity='.25'>~:;-</text><text x='60' y='8' fill-opacity='.3'>.~:;=</text><text x='60' y='15' fill-opacity='.55'>*%23 ;</text><text x='60' y='22' fill-opacity='.35'>=!$-</text><text x='34' y='6' fill-opacity='.2'>.</text><text x='40' y='47' fill-opacity='.2'>+</text></g></svg>");
             }
+            .bg-thumb[data-scene="desert"] {
+                background-image:
+                    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><circle cx='24' cy='23' r='7' fill='%23ffd6a0' fill-opacity='.85'/><path d='M0 30Q16 28 30 23Q36 30 52 30Q64 29 72 25L80 29V50H0Z' fill='%23864a2c'/><path d='M0 39Q30 38 50 28Q46 38 56 50H0Z' fill='%23cc7a42'/><path d='M50 28Q60 38 80 40V50H56Q46 38 50 28Z' fill='%2348281c'/></svg>"),
+                    linear-gradient(
+                        to bottom,
+                        #07080d 10%,
+                        rgba(196, 92, 48, 0.45) 65%
+                    );
+            }
             .bg-thumb[data-scene="image"] {
                 background-color: var(--input-bg);
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fa3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='16' rx='2.5'/><path d='m3 16 5-5 4 4 3-3 6 6'/><circle cx='15.5' cy='8.5' r='1.5'/></svg>");
@@ -2028,6 +2037,14 @@
                                 value="donuts"
                             /><span class="bg-thumb" data-scene="donuts"></span
                             ><span class="bg-name">Donuts</span></label
+                        >
+                        <label class="bg-opt"
+                            ><input
+                                type="radio"
+                                name="background"
+                                value="desert"
+                            /><span class="bg-thumb" data-scene="desert"></span
+                            ><span class="bg-name">Desert</span></label
                         >
                         <label class="bg-opt"
                             ><input

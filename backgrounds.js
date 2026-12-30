@@ -49,6 +49,18 @@
       "187, 221, 151",
       "218, 236, 198",
     ],
+    desert: {
+      sky: "196, 92, 48",
+      sun: "255, 214, 160",
+      sand: [
+        "72, 40, 28",
+        "134, 74, 44",
+        "204, 122, 66",
+        "236, 172, 108",
+        "255, 222, 176",
+      ],
+      dust: "255, 206, 150",
+    },
   };
 
   // star: near-white tint. glow: four hues for soft light. shades: five steps
@@ -74,6 +86,7 @@
     dust: shades[3],
     ascii: [shades[3], shades[4]],
     blocks: shades,
+    desert: { sky: glow[0], sun: shades[4], sand: shades, dust: shades[3] },
   });
 
   // Swatches in newtab.html (.bg-thumb[data-palette]) mirror the glow colors.
@@ -1521,6 +1534,418 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Desert: wind-shaped dunes under a low sun, all of it made of dust. The
+  // sky, sun and dunes are pre-rendered once per resize; grains are written
+  // straight into pixels, and how densely they settle is what shades a dune.
+  // Each frame only moves the loose sand: grains creeping over the dunes,
+  // plumes torn off the crests and motes adrift in the air, all in gusts.
+  // ---------------------------------------------------------------------------
+  function Desert() {
+    const { sky, sun, sand, dust } = palette.desert;
+    // Far to near. y: height of the dune's foot (screen fraction), amp: dune
+    // height (screen fraction), gap: distance between dunes (of the span),
+    // grain: size in CSS px, haze: how far it fades into the sky.
+    const LAYERS = [
+      { y: 0.6, amp: 0.045, gap: 0.17, grain: 0.7, haze: 0.62 },
+      { y: 0.67, amp: 0.085, gap: 0.3, grain: 0.8, haze: 0.4 },
+      { y: 0.78, amp: 0.14, gap: 0.48, grain: 1, haze: 0.2 },
+      { y: 0.98, amp: 0.2, gap: 0.8, grain: 1.25, haze: 0 },
+    ];
+    const NL = LAYERS.length;
+    const SUN_X = 0.27,
+      SUN_Y = 0.47;
+    const MAX = 2600; // loose grains
+    const BUCKETS = 6;
+    const CREEP = 0,
+      PLUME = 1,
+      AIR = 2;
+    const styles = Array.from(
+      { length: BUCKETS },
+      (_, b) => `rgba(${dust}, ${(((b + 1) / BUCKETS) * 0.85).toFixed(3)})`,
+    );
+    const buckets = makeBuckets(BUCKETS);
+    const layer = document.createElement("canvas");
+    const lctx = layer.getContext("2d", { alpha: false });
+    const seed = Math.random() * 1000;
+    let w = 0,
+      h = 0,
+      n = 0, // loose grains
+      scale = 1, // backing-store pixels per CSS pixel
+      ridges = [], // per layer: ridge y at each CSS px of x
+      owners = [], // per layer: the dune under each CSS px of x
+      bend = null, // depth ** 0.85, which widens the ripples
+      fronts = []; // per layer: the highest ridge in front of it
+    // Sine table: the sand takes several sines per grain.
+    const SIN = new Float32Array(4096);
+    for (let i = 0; i < 4096; i++) SIN[i] = Math.sin((i / 4096) * TAU);
+    const sin = (v) => SIN[(v * (4096 / TAU)) & 4095];
+    // Seeded RNG for the settled grains, so a resize (the bookmarks bar
+    // showing up in a new tab, say) doesn't reshuffle them.
+    let rs = 0;
+    const rand = () => {
+      rs ^= rs << 13;
+      rs ^= rs >>> 17;
+      rs ^= rs << 5;
+      return (rs >>> 0) / 4294967296;
+    };
+    const reseed = (k) => {
+      rs = (hash(seed + k) * 4294967295) | 1;
+    };
+    let kind, lay, gx, gd, gv, gage, glife, gsize, gphase;
+
+    // Smooth gusts travelling with the wind, 0..1.
+    const gust = (x, t) => {
+      const a = Math.sin((x / w) * 5 - t * 0.55 + seed);
+      const b = Math.sin((x / w) * 11 - t * 0.9 + seed * 2);
+      return 0.5 + 0.32 * a + 0.18 * b;
+    };
+
+    // Dunes of a layer: a long windward slope up to a sharp crest, then a
+    // short slip face. Seeded, so a resize keeps the same desert.
+    function shape(l) {
+      const { y, amp, gap } = LAYERS[l];
+      const step = Math.max(w, h * 1.1) * gap;
+      const dunes = [];
+      for (let i = -1; (i - 1) * step < w; i++) {
+        const k = seed + l * 97 + i * 7;
+        dunes.push({
+          x: (i + 0.25 + hash(k) * 0.5) * step,
+          top: h * amp * (0.6 + hash(k + 1) * 0.55),
+          windward: step * (0.95 + hash(k + 2) * 0.3),
+          slip: step * (0.5 + hash(k + 3) * 0.2),
+          bend: hash(k + 4) * TAU,
+          next: null,
+          footX: 0,
+          footY: 0,
+          y0: 0,
+          line: null,
+          fall: null,
+        });
+      }
+      dunes.forEach((d, i) => {
+        d.next = dunes[i + 1] ?? d;
+        d.footX = d.x + d.slip;
+        d.footY = h * y;
+        // Per row below the peak: where the crest line is, snaking down, and
+        // how much of the light is left.
+        d.y0 = h * y - d.top;
+        const rows = Math.max(1, Math.ceil(h - d.y0) + 1);
+        d.line = new Float32Array(rows);
+        d.fall = new Float32Array(rows);
+        for (let k = 0; k < rows; k++) {
+          const e = k / d.top;
+          d.line[k] =
+            d.x + d.top * e * (0.5 + 0.45 * Math.sin(e * 2.3 + d.bend));
+          d.fall[k] = Math.exp(-e * 0.55);
+        }
+      });
+      const ridge = new Float32Array(w + 1);
+      const owner = Array.from({ length: w + 1 });
+      for (let x = 0; x <= w; x++) {
+        let best = -1;
+        for (const d of dunes) {
+          const u = x < d.x ? (d.x - x) / d.windward : (x - d.x) / d.slip;
+          const v = u < 1 ? d.top * (1 - u) ** (x < d.x ? 1.55 : 1.7) : 0;
+          if (v > best) {
+            best = v;
+            owner[x] = d;
+          }
+        }
+        const roll = Math.sin((x / step) * 2.1 + seed + l) * h * 0.008;
+        ridge[x] = h * y - best + roll;
+        const d = owner[x];
+        if (x > d.x) {
+          d.footX = x;
+          d.footY = ridge[x];
+        }
+      }
+      return { ridge, owner };
+    }
+
+    // Light on a dune at (x, y), 0..1. The crest line splits the sunlit slope
+    // from the slip face, a pocket of shadow that closes further down, where
+    // the next dune's slope runs in under it.
+    function light(d, l, x, y, depth) {
+      const { grain } = LAYERS[l];
+      let row = Math.max(0, y - d.y0) | 0;
+      let line = d.line[row];
+      if (x > line && x > d.footX - Math.max(0, y - d.footY) * 1.3) {
+        d = d.next;
+        row = Math.max(0, y - d.y0) | 0;
+        line = d.line[row];
+      }
+      const lit = Math.min(
+        1,
+        Math.max(0, (line - x) / (1.5 + row * 0.12) + 0.5),
+      );
+      const k = d.fall[row];
+      const near = 1 - 0.55 * Math.min(1, Math.abs(x - line) / d.windward);
+      const face = lit * 0.85 * near + (1 - lit) * 0.05;
+      // Wind ripples: wavy, wider toward the viewer, and only in patches.
+      const wave = sin(x * 0.011 + l * 2 + depth * 0.02);
+      const ripple =
+        sin((bend[depth | 0] * 0.8) / grain + wave * 6 + x * 0.03) *
+        (0.5 + 0.5 * sin(x * 0.007 - depth * 0.025 + seed));
+      const rim = depth < 2 * grain ? 0.3 * lit : 0;
+      return (face * k + 0.24 * (1 - k)) * (1 + 0.26 * ripple) + rim;
+    }
+
+    // "r, g, b" as a pixel with no alpha yet (little-endian ABGR).
+    const pixel = (s) => {
+      const [red, green, blue] = s.split(",").map(Number);
+      return (blue << 16) | (green << 8) | red;
+    };
+    const tones = sand.map(pixel);
+    const sunTone = pixel(sun);
+
+    // Grains are far too many for paths, so they are written as pixels to one
+    // sheet, which is then stamped onto the layer.
+    let px = null,
+      pw = 0,
+      ph = 0;
+    function put(x, y, s, tone, a) {
+      const c = (tone | ((a * 255) << 24)) >>> 0;
+      const x0 = (x * scale) | 0,
+        y0 = (y * scale) | 0;
+      const x1 = Math.min(pw, x0 + s),
+        y1 = Math.min(ph, y0 + s);
+      for (let j = y0; j < y1; j++)
+        for (let o = j * pw + x0, end = j * pw + x1; o < end; o++) px[o] = c;
+    }
+    const grainPx = (grain) => Math.max(1, Math.round(grain * scale));
+
+    function renderLayer(dpr) {
+      scale = dpr;
+      pw = layer.width = Math.round(w * dpr);
+      ph = layer.height = Math.round(h * dpr);
+      lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      lctx.fillStyle = theme.bg;
+      lctx.fillRect(0, 0, w, h);
+
+      // Dusty air: a band over the horizon and a halo around the sun.
+      const hy = h * LAYERS[0].y;
+      const sx = w * SUN_X,
+        sy = h * SUN_Y,
+        sr = Math.min(w, h) * 0.13;
+      let g = lctx.createLinearGradient(0, 0, 0, hy);
+      g.addColorStop(0, `rgba(${sky}, 0)`);
+      g.addColorStop(1, `rgba(${sky}, 0.3)`);
+      lctx.fillStyle = g;
+      lctx.fillRect(0, 0, w, h);
+      g = lctx.createRadialGradient(sx, sy, sr * 0.5, sx, sy, sr * 5);
+      g.addColorStop(0, `rgba(${sun}, 0.2)`);
+      g.addColorStop(0.35, `rgba(${sky}, 0.14)`);
+      g.addColorStop(1, `rgba(${sky}, 0)`);
+      lctx.fillStyle = g;
+      lctx.fillRect(0, 0, w, h);
+
+      // Solid dunes under the grains, so near ones hide what is behind.
+      for (let l = 0; l < NL; l++) {
+        const { haze } = LAYERS[l];
+        const r = ridges[l];
+        lctx.beginPath();
+        lctx.moveTo(0, h);
+        for (let x = 0; x <= w; x += 2) lctx.lineTo(x, r[x]);
+        lctx.lineTo(w, r[w]);
+        lctx.lineTo(w, h);
+        lctx.fillStyle = theme.bg;
+        lctx.fill();
+        lctx.fillStyle = `rgba(${sand[0]}, ${0.3 + haze * 0.5})`;
+        lctx.fill();
+      }
+
+      const horizon = fronts[NL];
+      const image = lctx.createImageData(pw, ph);
+      px = new Uint32Array(image.data.buffer);
+      const fine = grainPx(0.7);
+      reseed(1);
+      // The sun: a disc of dust, thinning toward the horizon haze.
+      const sunGrains = Math.min(26000, sr * sr * 1.6);
+      for (let i = 0; i < sunGrains; i++) {
+        const a = rand() * TAU;
+        const r = sr * Math.sqrt(rand());
+        const x = sx + Math.cos(a) * r,
+          y = sy + Math.sin(a) * r;
+        if (x < 0 || x >= w || y >= horizon[x | 0]) continue;
+        const low = (y - sy + sr) / (2 * sr);
+        if (rand() < low * 0.55) continue;
+        put(x, y, fine, sunTone, 0.75 - 0.35 * low);
+      }
+      // Dust hanging in the sky, thicker near the horizon.
+      for (let i = (w * h) / 900; i > 0; i--) {
+        const x = rand() * w;
+        const y = hy * Math.sqrt(rand());
+        if (y < horizon[x | 0])
+          put(x, y, fine, tones[3], 0.08 + 0.3 * rand() * (y / hy));
+      }
+
+      for (let l = 0; l < NL; l++) settle(l);
+
+      const sheet = document.createElement("canvas");
+      sheet.width = pw;
+      sheet.height = ph;
+      sheet.getContext("2d").putImageData(image, 0, 0);
+      lctx.drawImage(sheet, 0, 0, w, h);
+      px = null;
+    }
+
+    // Settles the grains of one dune layer, column by column.
+    function settle(l) {
+      const { grain, haze } = LAYERS[l];
+      const r = ridges[l],
+        own = owners[l],
+        front = fronts[l];
+      const s = grainPx(grain);
+      const per = 1 / (3 * grain * grain);
+      for (let c = 0; c < w; c++) {
+        const room = front[c] - r[c];
+        if (room <= 0) continue;
+        reseed(l * 10007 + c + 2);
+        for (let i = room * per - rand(); i > 0; i--) {
+          const x = c + rand();
+          const depth = rand() * room;
+          const y = r[c] + depth;
+          const v = light(own[c], l, x, y, depth) * (1 - haze * 0.35);
+          if (rand() > v * 1.7 + 0.07) continue;
+          const tone = Math.min(4, Math.max(1, (v * 4.2 + rand()) | 0));
+          put(x, y, s, tones[tone], Math.min(0.95, 0.25 + v * 0.75));
+        }
+      }
+    }
+
+    // Sends a grain off again: from anywhere on a dune, or from near a crest.
+    function spawn(i) {
+      gage[i] = 0;
+      gphase[i] = Math.random() * TAU;
+      if (kind[i] === AIR) {
+        gx[i] = Math.random() * w * 1.2 - w * 0.2;
+        gd[i] = Math.random() * h;
+        gv[i] = 14 + Math.random() * 40;
+        glife[i] = 6 + Math.random() * 8;
+        gsize[i] = 0.8 + Math.random() * 1.1;
+        return;
+      }
+      const l = lay[i];
+      const { grain } = LAYERS[l];
+      let x = Math.random() * w;
+      if (kind[i] === PLUME) {
+        const d = owners[l][x | 0];
+        x = d.x - Math.random() ** 2 * d.windward * 0.4;
+        gd[i] = 0;
+        gv[i] = (30 + Math.random() * 55) * grain;
+        glife[i] = 1.2 + Math.random() * 2.2;
+      } else {
+        const c = x | 0;
+        const room = Math.max(2, fronts[l][c] - ridges[l][c]);
+        gd[i] = Math.random() ** 1.6 * room;
+        gv[i] = (10 + Math.random() * 26) * grain;
+        glife[i] = 2.5 + Math.random() * 4;
+      }
+      gx[i] = x;
+      gsize[i] = grain * (0.9 + Math.random() * 0.5);
+    }
+
+    function scatter() {
+      kind = new Uint8Array(MAX);
+      lay = new Uint8Array(MAX);
+      gx = new Float32Array(MAX);
+      gd = new Float32Array(MAX); // depth on the dune; screen y for motes
+      gv = new Float32Array(MAX);
+      gage = new Float32Array(MAX);
+      glife = new Float32Array(MAX);
+      gsize = new Float32Array(MAX);
+      gphase = new Float32Array(MAX);
+      for (let i = 0; i < MAX; i++) {
+        const r = Math.random();
+        kind[i] = r < 0.4 ? CREEP : r < 0.88 ? PLUME : AIR;
+        lay[i] = (Math.random() * NL) | 0;
+        spawn(i);
+        // Mid-flight from the first frame, also when it is the only one.
+        gage[i] = Math.random() * glife[i];
+        gx[i] += gv[i] * gage[i];
+      }
+    }
+
+    return {
+      fps: 60,
+
+      resize(W, H, dpr) {
+        if (W === w && H === h && dpr === scale) return;
+        w = Math.max(1, Math.round(W));
+        h = Math.max(1, Math.round(H));
+        bend = new Float32Array(h + 2);
+        for (let i = 0; i < h + 2; i++) bend[i] = i ** 0.85;
+        const shapes = LAYERS.map((_, l) => shape(l));
+        ridges = shapes.map((s) => s.ridge);
+        owners = shapes.map((s) => s.owner);
+        // fronts[l] covers layers after l; the extra last one covers them all.
+        fronts = [];
+        const cover = new Float32Array(w + 1).fill(h);
+        for (let l = NL - 1; l >= 0; l--) {
+          fronts[l] = cover.slice();
+          for (let x = 0; x <= w; x++)
+            cover[x] = Math.min(cover[x], ridges[l][x]);
+        }
+        fronts[NL] = cover;
+
+        n = Math.min(MAX, Math.round((w * h) / 620));
+        // Loose sand keeps flying through a resize.
+        if (!kind) scatter();
+        renderLayer(dpr);
+      },
+
+      draw(t, dt) {
+        ctx.drawImage(layer, 0, 0, w, h);
+
+        clearBuckets(buckets);
+        for (let i = 0; i < n; i++) {
+          const wind = gust(gx[i], t);
+          gage[i] += dt;
+          gx[i] += gv[i] * (0.5 + wind) * dt;
+          if (gage[i] >= glife[i] || gx[i] >= w + 4) spawn(i);
+          const x = gx[i];
+          if (x < 0 || x >= w) continue;
+          const k = gage[i] / glife[i];
+          const c = x | 0;
+          const l = lay[i];
+          let y,
+            a = Math.sin(k * Math.PI) * (0.25 + 0.75 * wind);
+          if (kind[i] === AIR) {
+            y = gd[i] + Math.sin(t * 0.7 + gphase[i]) * 7;
+            a *= 0.45;
+          } else {
+            const { grain } = LAYERS[l];
+            y = ridges[l][c] + gd[i];
+            if (kind[i] === PLUME) {
+              // Lifted off the crest, then trailing over the slip face.
+              const spread = 0.35 + 0.65 * (gphase[i] / TAU);
+              y -= (3 + 30 * k * spread) * grain * (0.4 + wind * 0.8);
+              a = (1 - k) * Math.min(1, k * 8) * (0.15 + 0.85 * wind);
+            } else a *= 0.75;
+            if (y >= fronts[l][c]) continue; // behind a nearer dune
+            a *= 1 - LAYERS[l].haze * 0.5;
+          }
+          if (a < 0.5 / BUCKETS) continue;
+          const b = Math.min(BUCKETS - 1, (a * BUCKETS) | 0);
+          buckets[b].push(x, y, gsize[i]);
+        }
+        for (let b = 0; b < BUCKETS; b++) {
+          const list = buckets[b];
+          if (!list.length) continue;
+          ctx.fillStyle = styles[b];
+          ctx.beginPath();
+          for (let k = 0; k < list.length; k += 3) {
+            const s = list[k + 2];
+            // Stretched along the wind.
+            ctx.rect(list[k] - s, list[k + 1] - s / 2, s * 2, s);
+          }
+          ctx.fill();
+        }
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------------------
   // Engine
   // ---------------------------------------------------------------------------
   // Blank canvas under a custom image: one frame, then the loop stays off.
@@ -1547,6 +1972,7 @@
     waves: Waves,
     blocks: Blocks,
     donuts: Donuts,
+    desert: Desert,
     plain: Plain,
   };
 
