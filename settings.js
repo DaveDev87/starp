@@ -57,19 +57,12 @@ window.Starp = (() => {
   const OPTIONS = {
     theme: ["dark", "light", "mist", "auto"],
     background: [
-      "particles",
-      "ripples",
       "space",
       "orbs",
       "circuit",
       "waves",
-      "ascii",
-      "ascii-dark",
       "blocks",
       "donuts",
-      "bigfish",
-      "sealife",
-      "voxel",
       "image",
     ],
     addStyle: ["ghost", "accent", "rail"],
@@ -87,7 +80,7 @@ window.Starp = (() => {
   };
   const DEFAULTS = {
     theme: "dark",
-    background: "particles",
+    background: "space",
     addStyle: "ghost",
     panelDock: "right",
     favSize: "medium",
@@ -137,8 +130,6 @@ window.Starp = (() => {
 
   function apply() {
     root.dataset.theme = settings.theme;
-    // "ascii" is a light scene: CSS swaps the --scene-* / --on-scene* colors.
-    root.dataset.background = background;
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
     root.dataset.favSize = settings.favSize;

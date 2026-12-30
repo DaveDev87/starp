@@ -57,7 +57,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 
 ### Styling
 
-- The canvas background is dark in every theme (`--scene-*`), except the white `ascii` scene: `apply()` sets `data-background`, and `:root[data-background="ascii"]` swaps the `--scene-*` / `--on-scene*` values (`backgrounds.js` re-reads them on each scene change). Anything drawn straight on it (the add buttons' brackets, the gear at rest) uses `--on-scene*` colors, not theme tokens. An add button's hovered slot is a themed surface, like the card it becomes.
+- The canvas background is dark in every theme (`--scene-*`). Anything drawn straight on it (the add buttons' brackets, the gear at rest) uses `--on-scene*` colors, not theme tokens. An add button's hovered slot is a themed surface, like the card it becomes.
 - Light theme rules are written twice: under `[data-theme="light"]` and under `@media (prefers-color-scheme: light)` for `[data-theme="auto"]`. Edit both.
 - The `mist` theme is a toned-down light theme (mid-gray surfaces, less glare on the dark scenes) with its own full token block. A new color token needs a value there too.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
@@ -65,7 +65,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 
 ### Background scenes
 
-A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally with `fps` (frame cap) and `scale` (backing-store resolution). To add one, register it in `SCENES`, add it to `OPTIONS.background`, and add its radio. Setting values and labels can differ (`ripples` is shown as "Rain").
+A scene is a factory returning `resize(w, h, dpr)` and `draw(t, dt)`, optionally with `fps` (frame cap) and `scale` (backing-store resolution). To add one, register it in `SCENES`, add it to `OPTIONS.background`, and add its radio.
 
 - Read the scene on screen from `Starp.background`, not `settings.background`: with `bgShuffle` on, `settings.js` picks a random scene per page (never `image`, never the previous tab's, tracked device-locally in `localStorage.bgLast`) and leaves the saved setting alone.
 - Draw in CSS pixels. After changing the context transform, restore it to `dprScale`.

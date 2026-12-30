@@ -19,20 +19,10 @@
                --on-scene*: text drawn straight on the background. */
             :root {
                 --scene-bg: #07080d;
-                --scene-particle: rgba(170, 190, 255, 0.8);
-                --scene-link-rgb: 122, 162, 255;
-                --scene-link-alpha: 0.22;
                 --scene-star-rgb: 225, 232, 255;
                 --on-scene: #e8eaf0;
                 --on-scene-muted: #8a8fa3;
                 --on-scene-accent: #7aa2ff;
-            }
-            /* The one exception: the ASCII background is white. */
-            :root[data-background="ascii"] {
-                --scene-bg: #ffffff;
-                --on-scene: #1a1d29;
-                --on-scene-muted: #6b7080;
-                --on-scene-accent: #3a66e8;
             }
 
             /* ---------- Theme tokens ---------- */
@@ -1373,13 +1363,6 @@
                 outline: 2px solid var(--accent);
                 outline-offset: 5px;
             }
-            .bg-thumb[data-scene="particles"] {
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g stroke='%237aa2ff' stroke-opacity='.5' stroke-width='.7'><path d='M10 12 28 22 50 10 68 26M28 22 40 38 62 40 68 26M40 38 18 42'/></g><g fill='%23b4c6ff'><circle cx='10' cy='12' r='1.5'/><circle cx='28' cy='22' r='1.8'/><circle cx='50' cy='10' r='1.4'/><circle cx='68' cy='26' r='1.7'/><circle cx='40' cy='38' r='1.5'/><circle cx='62' cy='40' r='1.3'/><circle cx='18' cy='42' r='1.2'/><circle cx='74' cy='8' r='1'/></g></svg>");
-            }
-            .bg-thumb[data-scene="ripples"] {
-                background-color: #07080d;
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='7'><g fill='%23aac3dc' fill-opacity='.3'><text x='8' y='8'>'</text><text x='30' y='14'>'</text><text x='52' y='6'>'</text><text x='70' y='20'>'</text><text x='22' y='28'>'</text><text x='60' y='32'>'</text></g><g fill='%23aac3dc' fill-opacity='.5'><text x='16' y='12'>|</text><text x='16' y='18'>'</text><text x='44' y='22'>|</text><text x='44' y='28'>'</text><text x='66' y='10'>|</text></g><g fill='%23c8dcf0' fill-opacity='.8'><text x='36' y='6'>|</text><text x='36' y='12'>|</text><text x='4' y='26'>|</text><text x='4' y='32'>|</text></g><text x='-1' y='41' fill='%2396bee1' fill-opacity='.6'>-~--(-)--~~---~-</text><text x='51' y='36' fill='%23e1eefa' fill-opacity='.8'>\\ /</text><g fill='%23aac3dc' fill-opacity='.25'><text x='10' y='47'>~-</text><text x='46' y='48'>-~</text></g></g></svg>");
-            }
             .bg-thumb[data-scene="space"] {
                 background-image:
                     radial-gradient(1px 1px at 14% 22%, #fff 50%, transparent),
@@ -1454,14 +1437,6 @@
                         #07080d 60%
                     );
             }
-            .bg-thumb[data-scene="ascii"] {
-                background-color: #fff;
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='7' fill='%23000'><text x='2' y='9' fill-opacity='.25'>.:-=+*=-:..:-=</text><text x='2' y='18' fill-opacity='.4'>:=*%23%25%23*+=-:-=+*</text><text x='2' y='27' fill-opacity='.6'>=*%23%25@%25%23*=:.:=*%23</text><text x='2' y='36' fill-opacity='.4'>:=+*%23%25%23*+=-::-=+</text><text x='2' y='45' fill-opacity='.25'>.:-=+**+=-:..:-=+</text></g></svg>");
-            }
-            .bg-thumb[data-scene="ascii-dark"] {
-                background-color: #07080d;
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='7' fill='%23d2d6e2'><text x='2' y='9' fill-opacity='.25'>.:-=+*=-:..:-=</text><text x='2' y='18' fill-opacity='.4'>:=*%23%25%23*+=-:-=+*</text><text x='2' y='27' fill-opacity='.6'>=*%23%25@%25%23*=:.:=*%23</text><text x='2' y='36' fill-opacity='.4'>:=+*%23%25%23*+=-::-=+</text><text x='2' y='45' fill-opacity='.25'>.:-=+**+=-:..:-=+</text></g></svg>");
-            }
             .bg-thumb[data-scene="blocks"] {
                 background-color: #07080d;
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g fill='%2339482e'><rect x='2' y='14' width='4' height='4'/><rect x='10' y='2' width='4' height='4'/><rect x='74' y='22' width='4' height='4'/><rect x='58' y='42' width='4' height='4'/><rect x='18' y='42' width='4' height='4'/><rect x='66' y='6' width='4' height='4'/></g><g fill='%23678549'><rect x='2' y='34' width='4' height='4'/><rect x='10' y='42' width='4' height='4'/><rect x='74' y='34' width='4' height='4'/><rect x='66' y='42' width='4' height='4'/><rect x='2' y='2' width='4' height='4'/><rect x='26' y='42' width='4' height='4'/></g><g fill='%239ece6a'><rect x='2' y='42' width='4' height='4'/><rect x='74' y='42' width='4' height='4'/><rect x='74' y='2' width='4' height='4'/><rect x='10' y='34' width='4' height='4'/></g><g fill='%23daecc6'><rect x='66' y='34' width='4' height='4'/><rect x='2' y='26' width='4' height='4'/></g></svg>");
@@ -1469,19 +1444,6 @@
             .bg-thumb[data-scene="donuts"] {
                 background-color: #07080d;
                 background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='6' fill='%23dce4fa'><text x='-2' y='24' fill-opacity='.3'>,~:;=</text><text x='-2' y='31' fill-opacity='.55'>!*%23 :</text><text x='-2' y='38' fill-opacity='.4'>=*$@.</text><text x='-2' y='45' fill-opacity='.25'>~:;-</text><text x='60' y='8' fill-opacity='.3'>.~:;=</text><text x='60' y='15' fill-opacity='.55'>*%23 ;</text><text x='60' y='22' fill-opacity='.35'>=!$-</text><text x='34' y='6' fill-opacity='.2'>.</text><text x='40' y='47' fill-opacity='.2'>+</text></g></svg>");
-            }
-            .bg-thumb[data-scene="bigfish"] {
-                background-color: #07080d;
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='6' fill='%23b9d7f0'><text x='4' y='8' fill-opacity='.3'>  .:=!</text><text x='4' y='14' fill-opacity='.55'>:;=*%23$@;</text><text x='4' y='20' fill-opacity='.4'>~-:;=!*O=:</text><text x='4' y='26' fill-opacity='.25'>  .,-~:</text></g><g font-family='monospace' font-size='6' fill='%23ffaa6e'><text x='38' y='36' fill-opacity='.3'>  !=:.</text><text x='34' y='42' fill-opacity='.6'>;@$%23*=;:</text><text x='34' y='48' fill-opacity='.4'>:=O*!=;:~-</text></g></svg>");
-            }
-            .bg-thumb[data-scene="sealife"] {
-                background-color: #07080d;
-                background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g font-family='monospace' font-size='6'><g fill='%23d7a5ff'><text x='4' y='8' fill-opacity='.4'> .:=:.</text><text x='4' y='14' fill-opacity='.6'>:;*%23*;:</text><text x='4' y='20' fill-opacity='.3'> ( ) (</text><text x='4' y='26' fill-opacity='.2'>  ) ( )</text></g><g fill='%23b9d7f0'><text x='38' y='9' fill-opacity='.3'>.,-~:;=;:~-,</text><text x='44' y='15' fill-opacity='.55'>~=*%23$*=~</text><text x='50' y='21' fill-opacity='.3'>  -</text></g><g fill='%2396dca0'><text x='26' y='40' fill-opacity='.35'>  .;==;.</text><text x='26' y='46' fill-opacity='.6'>-~=*%23$*=O</text></g></g></svg>");
-            }
-            .bg-thumb[data-scene="voxel"] {
-                background-image:
-                    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 50' preserveAspectRatio='xMidYMid slice'><g fill='%23e1e8ff' fill-opacity='.6'><rect x='6' y='4' width='1' height='1'/><rect x='30' y='9' width='1' height='1'/><rect x='46' y='3' width='1' height='1'/><rect x='74' y='18' width='1' height='1'/></g><rect x='60' y='5' width='8' height='8' fill='%23d8dbc6'/><rect x='62' y='7' width='2' height='2' fill='%23b6b9a4'/><rect x='12' y='12' width='18' height='3' fill='%23bec8e6' fill-opacity='.15'/><rect x='16' y='9' width='8' height='3' fill='%23bec8e6' fill-opacity='.2'/><path fill='%2318213a' d='M0 28h12v-3h10v-3h14v4h12v-6h16v3h16v27H0z'/><path fill='%235b3f29' d='M0 35h10v-5h15v5h10v5h15v-5h10v-5h10v5h10v15H0z'/><rect y='44' width='80' height='6' fill='%234b4e56'/><rect x='35' y='37' width='15' height='3' fill='%23285aa0' fill-opacity='.8'/><g fill='%23477a31'><rect y='35' width='10' height='2'/><rect x='10' y='30' width='15' height='2'/><rect x='25' y='35' width='10' height='2'/><rect x='50' y='35' width='10' height='2'/><rect x='60' y='30' width='10' height='2'/><rect x='70' y='35' width='10' height='2'/></g><rect x='64' y='22' width='3' height='8' fill='%234c3620'/><rect x='59' y='15' width='13' height='8' fill='%232d5b28'/></svg>"),
-                    linear-gradient(#07080d, #111a33);
             }
             .bg-thumb[data-scene="image"] {
                 background-color: var(--input-bg);
@@ -1935,25 +1897,6 @@
                             ><input
                                 type="radio"
                                 name="background"
-                                value="particles"
-                            /><span
-                                class="bg-thumb"
-                                data-scene="particles"
-                            ></span
-                            ><span class="bg-name">Particles</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
-                                value="ripples"
-                            /><span class="bg-thumb" data-scene="ripples"></span
-                            ><span class="bg-name">Rain</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
                                 value="space"
                             /><span class="bg-thumb" data-scene="space"></span
                             ><span class="bg-name">Space</span></label
@@ -1986,25 +1929,6 @@
                             ><input
                                 type="radio"
                                 name="background"
-                                value="ascii"
-                            /><span class="bg-thumb" data-scene="ascii"></span
-                            ><span class="bg-name">ASCII</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
-                                value="ascii-dark"
-                            /><span
-                                class="bg-thumb"
-                                data-scene="ascii-dark"
-                            ></span
-                            ><span class="bg-name">ASCII Dark</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
                                 value="blocks"
                             /><span class="bg-thumb" data-scene="blocks"></span
                             ><span class="bg-name">Blocks</span></label
@@ -2016,30 +1940,6 @@
                                 value="donuts"
                             /><span class="bg-thumb" data-scene="donuts"></span
                             ><span class="bg-name">Donuts</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
-                                value="bigfish"
-                            /><span class="bg-thumb" data-scene="bigfish"></span
-                            ><span class="bg-name">Big fish</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
-                                value="sealife"
-                            /><span class="bg-thumb" data-scene="sealife"></span
-                            ><span class="bg-name">Sea life</span></label
-                        >
-                        <label class="bg-opt"
-                            ><input
-                                type="radio"
-                                name="background"
-                                value="voxel"
-                            /><span class="bg-thumb" data-scene="voxel"></span
-                            ><span class="bg-name">Voxel</span></label
                         >
                         <label class="bg-opt"
                             ><input
