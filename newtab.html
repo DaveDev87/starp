@@ -32,7 +32,6 @@
                 color-scheme: dark;
                 --tile: #11131c;
                 --tile-hover: #1a1d29;
-                --thumb-bg: #161a27;
                 --border: #2b3042;
                 --text: #e8eaf0;
                 --muted: #8a8fa3;
@@ -57,7 +56,6 @@
                 color-scheme: light;
                 --tile: #ffffff;
                 --tile-hover: #eef0f5;
-                --thumb-bg: #e3e8f3;
                 --border: #c9cedb;
                 --text: #1a1d29;
                 --muted: #5d6478;
@@ -78,7 +76,6 @@
                 scrollbar-color: var(--border) transparent;
                 --tile: #c3c8d4;
                 --tile-hover: #b5bbc9;
-                --thumb-bg: #b3bacb;
                 --border: #979eb1;
                 --text: #171a25;
                 --muted: #454b5e;
@@ -105,11 +102,6 @@
                 --tile-hover: color-mix(
                     in srgb,
                     var(--tint-1) 95%,
-                    var(--scene-bg)
-                );
-                --thumb-bg: color-mix(
-                    in srgb,
-                    var(--tint-1) 80%,
                     var(--scene-bg)
                 );
                 --border: color-mix(
@@ -264,7 +256,6 @@
                     color-scheme: light;
                     --tile: #ffffff;
                     --tile-hover: #eef0f5;
-                    --thumb-bg: #e3e8f3;
                     --border: #c9cedb;
                     --text: #1a1d29;
                     --muted: #5d6478;
@@ -292,7 +283,6 @@
                 --clear-step: 1%;
                 --card: var(--tile);
                 --card-hover: var(--tile-hover);
-                --card-thumb: var(--thumb-bg);
                 --card-well: var(--well);
             }
             :root[data-scene-light] {
@@ -317,11 +307,6 @@
                     in srgb,
                     transparent var(--clear),
                     var(--tile-hover)
-                );
-                --card-thumb: color-mix(
-                    in srgb,
-                    transparent var(--clear),
-                    var(--thumb-bg)
                 );
                 --card-well: color-mix(
                     in srgb,
@@ -371,41 +356,33 @@
             :root {
                 --f-icon: 40px;
                 --f-tile-w: 112px;
-                --f-card-w: 220px;
                 --t-icon: 40px;
                 --t-tile-w: 112px;
-                --t-card-w: 220px;
                 --cols: 2;
             }
             :root[data-fav-size="small"] {
                 --f-icon: 32px;
                 --f-tile-w: 96px;
-                --f-card-w: 180px;
             }
             :root[data-fav-size="big"] {
                 --f-icon: 56px;
                 --f-tile-w: 136px;
-                --f-card-w: 270px;
             }
             :root[data-fav-size="xl"] {
                 --f-icon: 72px;
                 --f-tile-w: 160px;
-                --f-card-w: 320px;
             }
             :root[data-tile-size="small"] {
                 --t-icon: 32px;
                 --t-tile-w: 96px;
-                --t-card-w: 180px;
             }
             :root[data-tile-size="big"] {
                 --t-icon: 56px;
                 --t-tile-w: 136px;
-                --t-card-w: 270px;
             }
             :root[data-tile-size="xl"] {
                 --t-icon: 72px;
                 --t-tile-w: 160px;
-                --t-card-w: 320px;
             }
             :root[data-tile-grid="3"] {
                 --cols: 3;
@@ -415,7 +392,6 @@
             #add-fav {
                 --icon: var(--f-icon);
                 --tile-w: var(--f-tile-w);
-                --card-w: var(--f-card-w);
             }
             #tiles,
             #add-tile,
@@ -423,7 +399,6 @@
             #td-add {
                 --icon: var(--t-icon);
                 --tile-w: var(--t-tile-w);
-                --card-w: var(--t-card-w);
             }
 
             * {
@@ -776,24 +751,6 @@
                 width: auto;
                 padding: calc(var(--icon) * 0.45 + 4px);
             }
-            .add-fav.style-preview {
-                width: var(--card-w);
-                padding: 0;
-                gap: 0;
-                align-items: stretch;
-                justify-content: flex-start;
-            }
-            .add-fav.style-preview .sk-plus {
-                width: auto;
-                height: auto;
-                aspect-ratio: 16 / 10;
-                border-bottom: 1px solid var(--border);
-            }
-            .add-fav .sk-meta {
-                display: flex;
-                padding: 8px 10px;
-                min-width: 0;
-            }
 
             /* Tile slot, and the card that names a new tile in its place:
                both mirror .tcard with an empty grid. */
@@ -904,46 +861,6 @@
             }
             .style-icon .fav .name {
                 display: none;
-            }
-
-            /* Preview cards */
-            .style-preview .fav > .tile {
-                width: var(--card-w);
-                padding: 0;
-                gap: 0;
-                align-items: stretch;
-                justify-content: flex-start;
-                overflow: hidden;
-            }
-            .fav .thumb {
-                aspect-ratio: 16 / 10;
-                display: grid;
-                place-items: center;
-                background: var(--card-thumb);
-                border-bottom: 1px solid var(--border);
-            }
-            .shot {
-                width: 100%;
-                height: 100%;
-                object-fit: cover;
-                display: block;
-            }
-            .fav .bigfav {
-                width: calc(var(--icon) * 1.25);
-                height: calc(var(--icon) * 1.25);
-            }
-            .fav .meta {
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                padding: 8px 10px;
-                min-width: 0;
-            }
-            .fav .smallfav {
-                flex: none;
-                width: 16px;
-                height: 16px;
-                font-size: 10px;
             }
 
             /* ---------- Search ----------
@@ -1089,10 +1006,6 @@
                 --cell: calc(var(--t-icon) + 48px);
                 --cell-h: calc(var(--t-icon) + 47px);
             }
-            :root[data-tile-style="preview"] {
-                --cell: calc(var(--t-icon) * 2 + 64px);
-                --cell-h: calc((var(--cell) - 8px) * 0.625 + 35px);
-            }
             .tgrid {
                 display: grid;
                 grid-template-columns: repeat(var(--cols), var(--cell));
@@ -1136,19 +1049,6 @@
                 text-overflow: ellipsis;
                 white-space: nowrap;
             }
-            .cthumb {
-                width: 100%;
-                aspect-ratio: 16 / 10;
-                flex: none;
-                display: grid;
-                place-items: center;
-                overflow: hidden;
-                background: var(--card-thumb);
-            }
-            .cthumb .cico {
-                width: calc(var(--icon) * 0.9);
-                height: calc(var(--icon) * 0.9);
-            }
             .cell.more {
                 border: 0;
                 background: none;
@@ -1169,7 +1069,7 @@
                 color: var(--text);
             }
             /* Leave room for the label row so "+N" lines up with its neighbours. */
-            :is(.style-label, .style-preview) .cell.more > span {
+            .style-label .cell.more > span {
                 margin-bottom: 23px;
             }
             /* Empty slots only hold their space, so every card keeps the same size. */
@@ -2095,7 +1995,6 @@
             }
             .cell,
             .search-engine,
-            .cthumb,
             .cell.more > span,
             .sp-icon,
             .seg,
@@ -2833,12 +2732,6 @@
                                         name="tileStyle"
                                         value="label"
                                     /><span>Icon + label</span></label
-                                ><label
-                                    ><input
-                                        type="radio"
-                                        name="tileStyle"
-                                        value="preview"
-                                    /><span>Preview</span></label
                                 >
                             </div>
                         </fieldset>
@@ -2935,28 +2828,11 @@
                                         name="favStyle"
                                         value="label"
                                     /><span>Icon + label</span></label
-                                ><label
-                                    ><input
-                                        type="radio"
-                                        name="favStyle"
-                                        value="preview"
-                                    /><span>Preview</span></label
                                 >
                             </div>
                         </fieldset>
                     </div>
                 </section>
-                <p class="hint" id="preview-hint" hidden>
-                    <span>Previews are captured when you visit each site.</span
-                    ><button
-                        type="button"
-                        class="btn small"
-                        id="preview-allow"
-                        hidden
-                    >
-                        Allow
-                    </button>
-                </p>
             </div>
         </div>
 

@@ -5,9 +5,6 @@
   "use strict";
 
   const panel = document.getElementById("settings");
-  const hint = document.getElementById("preview-hint");
-  const allowBtn = document.getElementById("preview-allow");
-  const PREVIEW_PERM = { origins: ["<all_urls>"] };
 
   const transparency = document.getElementById("transparency");
   const transparencyValue = document.getElementById("transparency-value");
@@ -46,37 +43,6 @@
     }
   }
 
-  // Page previews need host access so the background worker can capture
-  // favorite pages. It's an optional permission, requested only for this style.
-  async function updateHint() {
-    const { favStyle, tileStyle } = Starp.settings;
-    if (favStyle !== "preview" && tileStyle !== "preview") {
-      hint.hidden = true;
-      return;
-    }
-    hint.hidden = false;
-    if (!Starp.hasChrome) {
-      allowBtn.hidden = true;
-      return;
-    }
-    const granted = await chrome.permissions
-      .contains(PREVIEW_PERM)
-      .catch(() => false);
-    hint.querySelector("span").textContent = granted
-      ? "Previews are captured when you visit each favorite."
-      : "Allow site access to capture page previews.";
-    allowBtn.hidden = granted;
-  }
-
-  function requestPreviewAccess() {
-    if (!Starp.hasChrome) return;
-    // Must run synchronously inside the user gesture.
-    chrome.permissions
-      .request(PREVIEW_PERM)
-      .catch(() => false)
-      .then(updateHint);
-  }
-
   panel.addEventListener("change", (e) => {
     const input = e.target;
     if (input.type === "checkbox") {
@@ -88,7 +54,6 @@
       return;
     }
     if (input.type !== "radio") return;
-    if (input.value === "preview") requestPreviewAccess();
     // No image on this device yet: pick one first; choosing it switches over.
     if (input.name === "background" && input.value === "image") {
       if (Starp.bgImage?.has !== true) {
@@ -99,8 +64,6 @@
     }
     Starp.setSetting(input.name, input.value);
   });
-
-  allowBtn.addEventListener("click", requestPreviewAccess);
 
   // ---- Custom background image ----
   const imageHint = document.getElementById("bg-image-hint");
@@ -138,10 +101,8 @@
 
   Starp.onSettings((s) => {
     syncInputs(s);
-    updateHint();
     updateBackgroundOptions();
   });
   syncInputs(Starp.settings);
-  updateHint();
   updateBackgroundOptions();
 })();

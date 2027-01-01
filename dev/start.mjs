@@ -182,8 +182,8 @@ async function main() {
   console.log(`  new tab   ${newtab}`);
   if (seeded) console.log("  seeded example shortcuts");
   console.log(
-    "Reload the tab after page edits. To reload the extension (manifest or " +
-      "background.js changes), use chrome://extensions or restart this. " +
+    "Reload the tab after page edits. To reload the extension (manifest " +
+      "changes), use chrome://extensions or restart this. " +
       "Ctrl+C closes Chrome.",
   );
 }

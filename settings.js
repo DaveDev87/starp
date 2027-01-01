@@ -51,7 +51,7 @@ window.Starp = (() => {
 
   // ---- Settings ----
   const SIZES = ["small", "medium", "big", "xl"];
-  const STYLES = ["icon", "label", "preview"];
+  const STYLES = ["icon", "label"];
   // Section visibility, as strings so they map straight onto data-* attributes.
   const TOGGLE = ["on", "off"];
   const OPTIONS = {

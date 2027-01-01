@@ -17,7 +17,6 @@
   const { hasChrome } = Starp;
   const FKEY = "favorites";
   const TKEY = "tiles";
-  const THUMB = (id) => "thumb:" + id;
 
   const $ = (id) => document.getElementById(id);
   const favList = $("favs");
@@ -52,7 +51,6 @@
 
   let favs = [];
   let tiles = [];
-  let thumbs = {}; // shortcut id -> data URL (preview style)
   // { id } when editing; { tileId|null } when adding; { newTile: title }
   // when the shortcut starts a new tile (a tile never exists without a shortcut).
   let editing = null;
@@ -132,7 +130,6 @@
     return null;
   }
   const findShortcut = (id) => findFav(id) || findItem(id);
-  const allShortcuts = () => [...favs, ...tiles.flatMap((t) => t.items)];
   const uuid = () => crypto.randomUUID();
 
   function insert(arr, item, target, pos) {
@@ -332,15 +329,6 @@
     return img;
   }
 
-  function shotEl(src) {
-    const img = el("img", "shot");
-    img.src = src;
-    img.alt = "";
-    img.decoding = "async";
-    img.draggable = false;
-    return img;
-  }
-
   function ctl(cls, action, title, name, svg) {
     const b = el("button", "ctl " + cls);
     b.type = "button";
@@ -353,7 +341,7 @@
 
   // ---------- Rendering ----------
   // A shortcut tile (favorites row and tile view).
-  function shortcutEl(f, style) {
+  function shortcutEl(f) {
     const name = labelOf(f);
     const li = el("li", "fav");
     li.dataset.id = f.id;
@@ -366,17 +354,7 @@
     const nameEl = el("span", "name");
     nameEl.textContent = name;
 
-    if (style === "preview") {
-      const thumb = el("div", "thumb");
-      thumb.append(
-        thumbs[f.id] ? shotEl(thumbs[f.id]) : iconEl(f, name, "bigfav"),
-      );
-      const meta = el("div", "meta");
-      meta.append(iconEl(f, name, "smallfav"), nameEl);
-      a.append(thumb, meta);
-    } else {
-      a.append(iconEl(f, name, "ico"), nameEl);
-    }
+    a.append(iconEl(f, name, "ico"), nameEl);
 
     li.append(
       a,
@@ -394,13 +372,7 @@
     a.dataset.id = f.id;
     a.title = `${name}\n${f.url}`;
     a.setAttribute("aria-label", name);
-    if (style === "preview") {
-      const th = el("span", "cthumb");
-      th.append(thumbs[f.id] ? shotEl(thumbs[f.id]) : iconEl(f, name, "cico"));
-      a.append(th);
-    } else {
-      a.append(iconEl(f, name, "cico"));
-    }
+    a.append(iconEl(f, name, "cico"));
     if (style !== "icon") {
       const l = el("span", "clabel");
       l.textContent = name;
@@ -438,7 +410,7 @@
       more.type = "button";
       more.dataset.action = "open";
       more.setAttribute("aria-label", `Show all ${n} in ${t.title}`);
-      const box = el("span", tileStyle === "preview" ? "cthumb" : "cico");
+      const box = el("span", "cico");
       box.textContent = "+" + (n - shown);
       more.append(box);
       grid.append(more);
@@ -476,17 +448,11 @@
   };
 
   // Shortcut slot, for the favorites row and the tile dialog.
-  function renderAddFav(btn, style, label) {
+  function renderAddFav(btn, style) {
     if (isRail(btn)) return;
     btn.className = "add-btn add-fav style-" + style;
-    if (style === "preview") {
-      const meta = el("span", "sk-meta");
-      meta.append(skelBar(label));
-      btn.replaceChildren(skelPlus(), meta);
-    } else {
-      btn.replaceChildren(skelPlus());
-      if (style !== "icon") btn.append(skelBar("Add"));
-    }
+    btn.replaceChildren(skelPlus());
+    if (style !== "icon") btn.append(skelBar("Add"));
   }
 
   function renderAddTile(style) {
@@ -500,8 +466,8 @@
   function renderFavs() {
     const style = Starp.settings.favStyle;
     favList.className = "fav-list style-" + style;
-    favList.replaceChildren(...favs.map((f) => shortcutEl(f, style)));
-    renderAddFav(addFavBtn, style, "Add favorite");
+    favList.replaceChildren(...favs.map((f) => shortcutEl(f)));
+    renderAddFav(addFavBtn, style);
   }
 
   function renderTiles() {
@@ -520,44 +486,14 @@
     if (document.activeElement !== tdTitle) tdTitle.value = t.title;
     const style = Starp.settings.tileStyle;
     tdList.className = "fav-list style-" + style;
-    tdList.replaceChildren(...t.items.map((f) => shortcutEl(f, style)));
-    renderAddFav(tdAdd, style, "Add shortcut");
+    tdList.replaceChildren(...t.items.map((f) => shortcutEl(f)));
+    renderAddFav(tdAdd, style);
   }
 
   function renderAll() {
     renderTiles();
     renderFavs();
     if (openTileId) renderTileView();
-  }
-
-  // ---------- Preview thumbnails (captured by background.js) ----------
-  const anyPreview = () =>
-    Starp.settings.favStyle === "preview" ||
-    Starp.settings.tileStyle === "preview";
-
-  function loadThumbs() {
-    if (!hasChrome || !anyPreview()) return;
-    const ids = allShortcuts().map((f) => f.id);
-    if (!ids.length) return;
-    chrome.storage.local
-      .get(ids.map(THUMB))
-      .then((r) => {
-        let changed = false;
-        for (const id of ids) {
-          const src = r[THUMB(id)]?.src;
-          if (src && thumbs[id] !== src) {
-            thumbs[id] = src;
-            changed = true;
-          }
-        }
-        if (changed) renderAll();
-      })
-      .catch(() => {});
-  }
-
-  function dropThumb(id) {
-    delete thumbs[id];
-    if (hasChrome) chrome.storage.local.remove(THUMB(id)).catch(() => {});
   }
 
   // ---------- Actions ----------
@@ -572,7 +508,6 @@
     const l = findShortcut(id);
     if (!l) return;
     l.arr.splice(l.index, 1);
-    dropThumb(id);
     if (l.tile) dropIfEmpty(l.tile);
     commit(l.tile ? "tiles" : "favs");
   }
@@ -588,7 +523,6 @@
     )
       return;
     tiles.splice(l.index, 1);
-    for (const s of l.item.items) dropThumb(s.id);
     commit("tiles");
   }
 
@@ -874,7 +808,6 @@
     if (editing.id) {
       const l = findShortcut(editing.id);
       if (!l) return;
-      if (l.item.url !== url) dropThumb(l.item.id);
       l.item.title = title;
       l.item.url = url;
       if (icon) l.item.icon = icon;
@@ -948,7 +881,6 @@
         Starp.write(TKEY, tiles);
       }
       renderAll();
-      loadThumbs();
     },
   );
 
@@ -958,7 +890,6 @@
     (v) => {
       tiles = cleanTiles(v);
       renderAll();
-      loadThumbs();
     },
   );
 
@@ -971,7 +902,6 @@
       s.theme !== prev.theme
     ) {
       renderAll();
-      loadThumbs();
     }
   });
   // Icons have variants for light and dark tiles.
@@ -979,22 +909,14 @@
     if (Starp.settings.theme === "auto") renderAll();
   });
 
-  if (hasChrome) {
-    chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== "local" || !anyPreview()) return;
-      let changed = false;
-      for (const k in changes) {
-        if (!k.startsWith("thumb:")) continue;
-        const id = k.slice(6);
-        const src = changes[k].newValue?.src;
-        if (src) thumbs[id] = src;
-        else delete thumbs[id];
-        changed = true;
-      }
-      if (changed) renderAll();
-    });
-  }
-
   renderAll();
-  loadThumbs();
+
+  // Page previews (up to v1.5) left thumbnails in chrome.storage.local, which
+  // nothing else uses: clear them once per device.
+  if (hasChrome && !Starp.read("thumbsCleared", false)) {
+    chrome.storage.local
+      .clear()
+      .then(() => localStorage.setItem("thumbsCleared", "true"))
+      .catch(() => {});
+  }
 })();

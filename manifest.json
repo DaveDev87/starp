@@ -6,9 +6,5 @@
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },
-  "background": {
-    "service_worker": "background.js"
-  },
-  "permissions": ["storage", "favicon"],
-  "optional_host_permissions": ["<all_urls>"]
+  "permissions": ["storage", "favicon"]
 }

@@ -8,8 +8,8 @@ Starp is a Manifest V3 Chrome extension that replaces the new tab page with tile
 
 ## Developing
 
-- Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json` or `background.js`.
-- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons (Dashboard Icons still load), and there is no sync or page preview. Keep every `chrome.*` call in page scripts behind that flag.
+- Load it: `chrome://extensions` → Developer mode → Load unpacked → this folder. Open a new tab to see page changes (reload the tab after edits). Reload the extension after changing `manifest.json`.
+- Opening `newtab.html` directly as a file also works. `Starp.hasChrome` is then false: letter icons replace favicons (Dashboard Icons still load), and there is no sync. Keep every `chrome.*` call in page scripts behind that flag.
 - `pnpm dev [path]` opens a checkout (default: the current one) in its own throwaway Chrome profile, loaded with example shortcuts from `dev/seed.json`, so worktrees can be tried side by side. `--reset` wipes that profile, `--empty` skips seeding. It loads the extension over the DevTools pipe because branded Chrome ignores `--load-extension`; set `CHROME_PATH` for a non-default binary.
 - Install the tools with `pnpm install`. Run `pnpm check` (lint and format check, warnings fail) before finishing a change; `pnpm fmt` and `pnpm lint:fix` apply fixes.
 - Formatting is oxfmt (`.oxfmtrc.json`): 80 columns, with `newtab.html` indented 4 spaces. Keep CSS comments above a declaration, because comments between comma-separated values get pulled onto the same line.
@@ -24,9 +24,8 @@ All markup and CSS live in `newtab.html`. The scripts are classic (not modules),
 | `settings.js`    | Loaded blocking in `<head>` so settings apply before first paint. Owns settings and the storage helpers (`read`, `write`, `sync`, `onSettings`). |
 | `icons.js`       | Generated index of Dashboard Icons (`pnpm icons` runs `dev/icons.mjs`). Do not edit by hand.                                                     |
 | `app.js`         | Tiles and favorites: model, rendering, dialogs, drag and drop.                                                                                   |
-| `panel.js`       | Settings popover and the optional host permission request.                                                                                       |
+| `panel.js`       | Settings popover.                                                                                                                                |
 | `backgrounds.js` | Canvas engine and the background scenes.                                                                                                         |
-| `background.js`  | Service worker (unrelated to backgrounds) that captures page previews.                                                                           |
 
 ### Data and storage
 
@@ -36,8 +35,6 @@ Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut
 - Sync write errors are swallowed. Each key is a single sync item (8 KB quota), so an oversized write fails silently and the stale remote value replaces local data on the next load.
 - `cleanShortcuts` / `cleanTiles` in `app.js` rebuild objects field by field, so a new field must be added there or it is dropped on load and sync.
 - Legacy shapes are still migrated: folders inside `favorites` (before v1.3) and the single `size` / `style` settings (v1.1–1.2). Remote devices may still send them.
-- Preview thumbnails are device-local: `chrome.storage.local` under `thumb:<shortcut id>`. `app.js` drops them when a shortcut is removed or its URL changes.
-- `background.js` does not load `settings.js`. It reads `chrome.storage.sync` itself, so changes to key names or data shapes must be made there too. It captures only when a style is `preview` and the optional `<all_urls>` permission is granted.
 
 ### Rendering
 
@@ -63,7 +60,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 - The `palette` theme is a dark theme that colors the UI like the background. `apply()` sets `data-tint` to `scenePalette`, or to the scene on screen when that is `original`; each `[data-tint]` rule gives four `--tint-*` steps, and the theme's tokens are mixed from those. It is the one theme that also recolors `--on-scene*` and the settings panel's otherwise monochrome accent.
 - Surfaces drawn on the page (search bar, tiles, favorites, add slots) use `--card*`, not `--tile*` directly: inside `.stack` those are the theme tokens faded by the `transparency` setting, elsewhere (dialogs) they are opaque. Text, icons and borders never fade. `--clear-step` limits how far light themes go, to keep their dark text readable; a new light theme needs it too. The `blur` setting adds a `backdrop-filter` to the same surfaces, off by default; since it is recomputed on every background frame, `data-blur` is only set when both sliders are above 0.
 - The `shape` setting is `brutalist` (default, square corners) or `rounded`. Never write a literal `border-radius`: use the `--r-*` tokens, which are 0 in `brutalist`, in the "Corners" block at the end of the stylesheet. A new element with a border or background needs an entry there. In `rounded` the add buttons' brackets are drawn as a masked border instead of gradients.
-- Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon`, `--tile-w` and `--card-w` per container.
+- Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon` and `--tile-w` per container.
 - The look is flat (after omarchy.org): surfaces opaque by default, 1px solid borders, no shadows or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in the theme's `--accent` (which follows the background in the `palette` theme).
 
 ### Background scenes
