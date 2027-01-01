@@ -36,13 +36,6 @@
       }
     },
     {
-      "files": ["background.js"],
-      "env": {
-        "browser": false,
-        "serviceworker": true
-      }
-    },
-    {
       "files": ["dev/**"],
       "env": {
         "browser": false,
