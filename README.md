@@ -1,6 +1,6 @@
 # Starp
 
-A fast, minimal Chrome new tab page: your shortcuts over an animated background that I like.
+A fast, not so minimal Chrome new tab page: your shortcuts over an animated background that I like.
 
 Starp is a Manifest V3 extension written in plain HTML, CSS and JavaScript, with no runtime dependencies and no build step.
 
