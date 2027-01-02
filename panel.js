@@ -1,6 +1,7 @@
-// Settings panel: a sheet docked to the right or bottom edge (panelDock). Radios set a setting to their
-// value; checkboxes are section switches that set theirs to "on" / "off". The
-// sliders preview while dragged and save on release.
+// Settings panel: a sheet docked to the right or bottom edge, or a window in
+// the center (panelDock). Radios set a setting to their value; checkboxes are
+// section switches that set theirs to "on" / "off". The sliders preview while
+// dragged and save on release.
 (() => {
   "use strict";
 
@@ -73,6 +74,50 @@
     Starp.setSetting(input.name, input.value);
   });
 
+  // ---- Dragging the centered window by its header ----
+  // The offset from the center lasts as long as the page.
+  const head = panel.querySelector(".sp-head");
+  let dragX = 0;
+  let dragY = 0;
+  let grab = null;
+
+  // Keeps the whole window on screen. offsetLeft / offsetTop ignore the
+  // transform, so they are its centered position.
+  function moveTo(x, y) {
+    const { clientWidth, clientHeight } = document.documentElement;
+    const left = panel.offsetLeft;
+    const top = panel.offsetTop;
+    const maxX = clientWidth - left - panel.offsetWidth;
+    const maxY = clientHeight - top - panel.offsetHeight;
+    dragX = Math.max(-left, Math.min(maxX, x));
+    dragY = Math.max(-top, Math.min(maxY, y));
+    panel.style.setProperty("--drag-x", `${dragX}px`);
+    panel.style.setProperty("--drag-y", `${dragY}px`);
+  }
+
+  head.addEventListener("pointerdown", (e) => {
+    if (Starp.settings.panelDock !== "center") return;
+    if (e.button !== 0 || !e.isPrimary || e.target.closest("button")) return;
+    grab = { x: e.clientX - dragX, y: e.clientY - dragY };
+    head.setPointerCapture(e.pointerId);
+  });
+  head.addEventListener("pointermove", (e) => {
+    if (grab && e.isPrimary) moveTo(e.clientX - grab.x, e.clientY - grab.y);
+  });
+  // Also fires after pointerup and pointercancel.
+  head.addEventListener("lostpointercapture", () => {
+    grab = null;
+  });
+
+  // The window may have shrunk since the last drag, even while it was closed.
+  function keepOnScreen() {
+    if (!dragX && !dragY) return;
+    if (Starp.settings.panelDock !== "center") return;
+    if (panel.matches(":popover-open")) moveTo(dragX, dragY);
+  }
+  addEventListener("resize", keepOnScreen);
+  panel.addEventListener("toggle", keepOnScreen);
+
   // ---- Custom background image ----
   const imageHint = document.getElementById("bg-image-hint");
   const imageNote = imageHint.querySelector("span");
@@ -110,6 +155,7 @@
   Starp.onSettings((s) => {
     syncInputs(s);
     updateBackgroundOptions();
+    keepOnScreen();
   });
   syncInputs(Starp.settings);
   updateBackgroundOptions();

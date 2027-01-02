@@ -1195,8 +1195,8 @@
                 height: 20px;
             }
             /* ---------- Settings panel ----------
-               A sheet docked to the right edge (or the bottom, see panelDock
-               below), sliding in. Each
+               A sheet docked to the right edge, sliding in (or to the bottom,
+               or a centered window, see panelDock below). Each
                section runs full width under a rule; Search, Tiles and Favorites have a switch that shows or
                hides that section of the page (data-show-* from settings.js). */
             :root[data-show-search="off"] #search,
@@ -1222,6 +1222,7 @@
                 --on-accent: var(--surface);
                 transition:
                     translate 0.2s ease,
+                    opacity 0.2s ease,
                     overlay 0.2s allow-discrete,
                     display 0.2s allow-discrete;
             }
@@ -1275,6 +1276,37 @@
             }
             :root[data-panel-dock="bottom"] .sp-body > .hint {
                 grid-column: 1 / -1;
+            }
+            /* panelDock "center": a floating window, fading in with a slight
+               rise. The page stays undimmed, so changes show around it. Its
+               header drags it: panel.js sets --drag-x/y, applied as a
+               transform to stay clear of the animated translate. */
+            :root[data-panel-dock="center"] #settings {
+                inset: 0;
+                margin: auto;
+                width: min(480px, calc(100vw - 32px));
+                height: fit-content;
+                max-height: min(80vh, 720px);
+                border: 1px solid var(--border);
+                transform: translate(var(--drag-x, 0), var(--drag-y, 0));
+            }
+            :root[data-panel-dock="center"] .sp-head {
+                cursor: grab;
+                touch-action: none;
+                user-select: none;
+            }
+            :root[data-panel-dock="center"] .sp-head:active {
+                cursor: grabbing;
+            }
+            :root[data-panel-dock="center"] #settings:not(:popover-open) {
+                translate: 0 12px;
+                opacity: 0;
+            }
+            @starting-style {
+                :root[data-panel-dock="center"] #settings:popover-open {
+                    translate: 0 12px;
+                    opacity: 0;
+                }
             }
             .sp-head {
                 display: flex;
@@ -2013,12 +2045,15 @@
             .letter {
                 border-radius: var(--r-letter);
             }
-            /* Only the panel's free corners, not those on the window's edge. */
+            /* Only the panel's free corners, not those on the screen's edge. */
             #settings {
                 border-radius: var(--r-card) 0 0 var(--r-card);
             }
             :root[data-panel-dock="bottom"] #settings {
                 border-radius: var(--r-card) var(--r-card) 0 0;
+            }
+            :root[data-panel-dock="center"] #settings {
+                border-radius: var(--r-card);
             }
             /* The add buttons' brackets, as arcs: a full border seen through a
                window in each corner. The windows grow like the straight arms. */
@@ -2279,6 +2314,12 @@
                                         name="panelDock"
                                         value="bottom"
                                     /><span>Bottom</span></label
+                                ><label
+                                    ><input
+                                        type="radio"
+                                        name="panelDock"
+                                        value="center"
+                                    /><span>Center</span></label
                                 >
                             </div>
                         </fieldset>

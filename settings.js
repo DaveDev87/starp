@@ -90,7 +90,7 @@ window.Starp = (() => {
     transparency: Array.from({ length: 21 }, (_, i) => String(i * 5)),
     blur: Array.from({ length: 13 }, (_, i) => String(i * 2)),
     addStyle: ["ghost", "accent", "rail"],
-    panelDock: ["right", "bottom"],
+    panelDock: ["right", "bottom", "center"],
     favSize: SIZES,
     favStyle: STYLES,
     tileSize: SIZES,
