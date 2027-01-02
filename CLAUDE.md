@@ -34,7 +34,7 @@ Data keys are `favorites` (`shortcut[]`), `tiles` (`{ id, title, items: shortcut
 - `localStorage` gives synchronous reads on page load and is mirrored to `chrome.storage.sync`. `Starp.sync` lets the remote value overwrite the local one whenever they differ.
 - Sync write errors are swallowed. Each key is a single sync item (8 KB quota), so an oversized write fails silently and the stale remote value replaces local data on the next load.
 - `cleanShortcuts` / `cleanTiles` in `app.js` rebuild objects field by field, so a new field must be added there or it is dropped on load and sync.
-- Legacy shapes are still migrated: folders inside `favorites` (before v1.3) and the single `size` / `style` settings (v1.1–1.2). Remote devices may still send them.
+- Legacy shapes are still migrated: folders inside `favorites` (before v1.3) and the single `size` / `style` settings (v1.1–1.2) and the `shape` setting (`rounded` is now `radius` 18). Remote devices may still send them.
 
 ### Rendering
 
@@ -49,7 +49,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 ### Adding a setting
 
 1. Add it to `OPTIONS` and `DEFAULTS` in `settings.js`.
-2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically. An on/off setting uses `["on", "off"]` options and a `.switch` checkbox with `name` = key (as the `show*` section switches do). `transparency` and `blur` are sliders: their options are the steps as strings, and `panel.js` previews them through `Starp.applySurfaces` while dragging and saves on release.
+2. Add radios in `newtab.html` with `name` = key and `value` = option; `panel.js` handles them generically. An on/off setting uses `["on", "off"]` options and a `.switch` checkbox with `name` = key (as the `show*` section switches do). `radius`, `transparency` and `blur` are sliders: their options are the steps as strings, and `panel.js` previews them through `Starp.applySurfaces` while dragging and saves on release.
 3. If CSS depends on it, set a `data-*` attribute in `apply()`. If rendered DOM depends on it, re-render from `Starp.onSettings` in `app.js`.
 
 ### Styling
@@ -59,7 +59,7 @@ Shortcut icons come from Dashboard Icons (dashboardicons.com, `homarr-labs/dashb
 - The `mist` theme is a toned-down light theme (mid-gray surfaces, less glare on the dark scenes) with its own full token block. A new color token needs a value there too.
 - The `palette` theme is a dark theme that colors the UI like the background. `apply()` sets `data-tint` to `scenePalette`, or to the scene on screen when that is `original`; each `[data-tint]` rule gives four `--tint-*` steps, and the theme's tokens are mixed from those. It is the one theme that also recolors `--on-scene*` and the settings panel's otherwise monochrome accent.
 - Surfaces drawn on the page (search bar, tiles, favorites, add slots) use `--card*`, not `--tile*` directly: inside `.stack` those are the theme tokens faded by the `transparency` setting, elsewhere (dialogs) they are opaque. Text, icons and borders never fade. `--clear-step` limits how far light themes go, to keep their dark text readable; a new light theme needs it too. The `blur` setting adds a `backdrop-filter` to the same surfaces, off by default; since it is recomputed on every background frame, `data-blur` is only set when both sliders are above 0.
-- The `shape` setting is `brutalist` (default, square corners) or `rounded`. Never write a literal `border-radius`: use the `--r-*` tokens, which are 0 in `brutalist`, in the "Corners" block at the end of the stylesheet. A new element with a border or background needs an entry there. In `rounded` the add buttons' brackets are drawn as a masked border instead of gradients.
+- The `radius` setting (a slider, 0–32) is the corner radius of a card in pixels; 0, the default, is the brutalist look with every corner square. Never write a literal `border-radius`: use the `--r-*` tokens, which all scale from `--radius`, in the "Corners" block at the end of the stylesheet. A new element with a border or background needs an entry there. Above 0, `data-rounded` is set and the add buttons' brackets are drawn as a masked border instead of gradients.
 - Sizes are tokens split into favorites (`--f-*`) and tiles (`--t-*`), mapped to `--icon` and `--tile-w` per container.
 - The look is flat (after omarchy.org): surfaces opaque by default, 1px solid borders, no shadows or scale-on-hover, and a monospace font (`--mono`). On hover, `.fav > .tile` and `.tcard` paint their border in the theme's `--accent` (which follows the background in the `palette` theme).
 

@@ -84,9 +84,9 @@ window.Starp = (() => {
       "neon",
       "crimson",
     ],
-    shape: ["brutalist", "rounded"],
-    // Percent and pixels, as strings like every other option. The sliders in
-    // newtab.html must use the same steps.
+    // Pixels, percent and pixels, as strings like every other option. The
+    // sliders in newtab.html must use the same steps.
+    radius: Array.from({ length: 17 }, (_, i) => String(i * 2)),
     transparency: Array.from({ length: 21 }, (_, i) => String(i * 5)),
     blur: Array.from({ length: 13 }, (_, i) => String(i * 2)),
     addStyle: ["ghost", "accent", "rail"],
@@ -106,7 +106,7 @@ window.Starp = (() => {
     theme: "dark",
     background: "space",
     scenePalette: "original",
-    shape: "brutalist",
+    radius: "0",
     transparency: "0",
     blur: "0",
     addStyle: "ghost",
@@ -131,6 +131,9 @@ window.Starp = (() => {
         raw = { ...raw, favSize: raw.size };
       if (raw.favStyle === undefined && raw.style !== undefined)
         raw = { ...raw, favStyle: raw.style };
+      // Corners used to be a brutalist / rounded choice; rounded was 18px.
+      if (raw.radius === undefined && raw.shape === "rounded")
+        raw = { ...raw, radius: "18" };
       for (const k in OPTIONS) if (OPTIONS[k].includes(raw[k])) out[k] = raw[k];
     }
     return out;
@@ -168,7 +171,9 @@ window.Starp = (() => {
   let background = pickBackground();
 
   // Also called by panel.js to preview the sliders while they are dragged.
-  function applySurfaces({ transparency, blur }) {
+  function applySurfaces({ radius, transparency, blur }) {
+    root.style.setProperty("--radius", radius);
+    root.toggleAttribute("data-rounded", radius !== "0");
     root.style.setProperty("--transparency", transparency);
     root.style.setProperty("--blur", `${blur}px`);
     // Even an invisible backdrop-filter is redrawn with every frame of the
@@ -184,7 +189,6 @@ window.Starp = (() => {
       settings.scenePalette === "original" ? background : settings.scenePalette;
     // Flips the colors of whatever is drawn straight on the scene.
     root.toggleAttribute("data-scene-light", LIGHT_SCENES.has(background));
-    root.dataset.shape = settings.shape;
     applySurfaces(settings);
     root.dataset.addStyle = settings.addStyle;
     root.dataset.panelDock = settings.panelDock;
