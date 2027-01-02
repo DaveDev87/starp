@@ -13,7 +13,7 @@ The rest of the README is fully vibe coded
 - **Tiles and favorites**: group shortcuts into named tiles, keep the most used ones in a favorites row, and reorder them by drag and drop.
 - **Automatic icons**: shortcuts are matched to [Dashboard Icons](https://dashboardicons.com), with the site's favicon as a fallback. You can also pick an icon by name.
 - **Search bar**: Google, YouTube or Wallhaven.
-- **Animated backgrounds**: Space, Orbs, Circuit, Waves, Blocks, Donuts, Desert and Metal (dark or light), in a choice of color palettes. Use your own image instead, or shuffle the scene on every new tab.
+- **Animated backgrounds**: Space, Orbs, Circuit, Waves, Blocks, Donuts, Desert and Metal (dark or light), in a choice of color palettes, including eight inspired by Studio Ghibli films. Use your own image instead, or shuffle the scene on every new tab.
 - **Appearance**: dark, light, mist, palette (colored like the background) and auto themes, and adjustable sizes, corner roundness, transparency and blur.
 - **Sync**: shortcuts and settings follow your Chrome profile. A custom background image stays on the device.
 

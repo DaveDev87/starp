@@ -251,6 +251,54 @@
                 --tint-3: rgb(224, 58, 68);
                 --tint-4: rgb(255, 208, 204);
             }
+            :root[data-theme="palette"][data-tint="totoro"] {
+                --tint-1: rgb(44, 58, 40);
+                --tint-2: rgb(84, 112, 62);
+                --tint-3: rgb(150, 184, 92);
+                --tint-4: rgb(244, 236, 208);
+            }
+            :root[data-theme="palette"][data-tint="spirited"] {
+                --tint-1: rgb(38, 40, 74);
+                --tint-2: rgb(150, 46, 50);
+                --tint-3: rgb(240, 158, 66);
+                --tint-4: rgb(255, 238, 204);
+            }
+            :root[data-theme="palette"][data-tint="mononoke"] {
+                --tint-1: rgb(32, 58, 50);
+                --tint-2: rgb(64, 104, 80);
+                --tint-3: rgb(222, 82, 72);
+                --tint-4: rgb(238, 240, 224);
+            }
+            :root[data-theme="palette"][data-tint="howl"] {
+                --tint-1: rgb(42, 60, 96);
+                --tint-2: rgb(74, 112, 160);
+                --tint-3: rgb(122, 184, 232);
+                --tint-4: rgb(255, 240, 214);
+            }
+            :root[data-theme="palette"][data-tint="ponyo"] {
+                --tint-1: rgb(24, 66, 96);
+                --tint-2: rgb(34, 128, 160);
+                --tint-3: rgb(250, 116, 98);
+                --tint-4: rgb(255, 238, 214);
+            }
+            :root[data-theme="palette"][data-tint="kiki"] {
+                --tint-1: rgb(44, 42, 78);
+                --tint-2: rgb(82, 78, 140);
+                --tint-3: rgb(146, 156, 230);
+                --tint-4: rgb(255, 232, 214);
+            }
+            :root[data-theme="palette"][data-tint="porco"] {
+                --tint-1: rgb(24, 56, 92);
+                --tint-2: rgb(30, 104, 156);
+                --tint-3: rgb(56, 178, 206);
+                --tint-4: rgb(252, 238, 208);
+            }
+            :root[data-theme="palette"][data-tint="heron"] {
+                --tint-1: rgb(44, 52, 68);
+                --tint-2: rgb(82, 100, 124);
+                --tint-3: rgb(150, 172, 200);
+                --tint-4: rgb(246, 236, 216);
+            }
             @media (prefers-color-scheme: light) {
                 :root[data-theme="auto"] {
                     color-scheme: light;
@@ -1798,8 +1846,61 @@
                 --p3: rgb(255, 80, 70);
                 --p4: rgb(200, 40, 90);
             }
+            .bg-thumb[data-palette="totoro"] {
+                --p1: rgb(96, 150, 70);
+                --p2: rgb(226, 150, 64);
+                --p3: rgb(110, 170, 190);
+                --p4: rgb(236, 208, 130);
+            }
+            .bg-thumb[data-palette="spirited"] {
+                --p1: rgb(214, 62, 48);
+                --p2: rgb(244, 176, 66);
+                --p3: rgb(50, 130, 160);
+                --p4: rgb(120, 200, 190);
+            }
+            .bg-thumb[data-palette="mononoke"] {
+                --p1: rgb(38, 110, 84);
+                --p2: rgb(196, 44, 48);
+                --p3: rgb(70, 170, 180);
+                --p4: rgb(222, 226, 200);
+            }
+            .bg-thumb[data-palette="howl"] {
+                --p1: rgb(92, 160, 226);
+                --p2: rgb(244, 138, 70);
+                --p3: rgb(124, 190, 110);
+                --p4: rgb(240, 150, 180);
+            }
+            .bg-thumb[data-palette="ponyo"] {
+                --p1: rgb(244, 96, 80);
+                --p2: rgb(36, 150, 200);
+                --p3: rgb(120, 214, 190);
+                --p4: rgb(255, 196, 90);
+            }
+            .bg-thumb[data-palette="kiki"] {
+                --p1: rgb(74, 92, 180);
+                --p2: rgb(226, 52, 66);
+                --p3: rgb(90, 180, 214);
+                --p4: rgb(240, 170, 110);
+            }
+            .bg-thumb[data-palette="porco"] {
+                --p1: rgb(214, 48, 50);
+                --p2: rgb(30, 130, 200);
+                --p3: rgb(238, 222, 186);
+                --p4: rgb(64, 196, 200);
+            }
+            .bg-thumb[data-palette="heron"] {
+                --p1: rgb(110, 136, 170);
+                --p2: rgb(240, 110, 48);
+                --p3: rgb(84, 130, 96);
+                --p4: rgb(226, 206, 150);
+            }
             #bg-palette {
                 margin: 16px 0 0;
+            }
+            .bg-sub {
+                margin: 14px 0 6px;
+                font-size: 12px;
+                color: var(--muted);
             }
             .hint {
                 display: flex;
@@ -2593,6 +2694,101 @@
                                     data-palette="crimson"
                                 ></span
                                 ><span class="bg-name">Crimson</span></label
+                            >
+                        </div>
+                        <p class="bg-sub" id="bg-ghibli">Studio Ghibli</p>
+                        <div
+                            class="bg-grid"
+                            role="group"
+                            aria-labelledby="bg-ghibli"
+                        >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="totoro"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="totoro"
+                                ></span
+                                ><span class="bg-name">Totoro</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="spirited"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="spirited"
+                                ></span
+                                ><span class="bg-name">Spirited</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="mononoke"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="mononoke"
+                                ></span
+                                ><span class="bg-name">Mononoke</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="howl"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="howl"
+                                ></span
+                                ><span class="bg-name">Howl</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="ponyo"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="ponyo"
+                                ></span
+                                ><span class="bg-name">Ponyo</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="kiki"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="kiki"
+                                ></span
+                                ><span class="bg-name">Kiki</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="porco"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="porco"
+                                ></span
+                                ><span class="bg-name">Porco Rosso</span></label
+                            >
+                            <label class="bg-opt"
+                                ><input
+                                    type="radio"
+                                    name="scenePalette"
+                                    value="heron"
+                                /><span
+                                    class="bg-thumb"
+                                    data-palette="heron"
+                                ></span
+                                ><span class="bg-name">Heron</span></label
                             >
                         </div>
                     </fieldset>
