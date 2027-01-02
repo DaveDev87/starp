@@ -83,6 +83,15 @@ window.Starp = (() => {
       "sunset",
       "neon",
       "crimson",
+      // Studio Ghibli films.
+      "totoro",
+      "spirited",
+      "mononoke",
+      "howl",
+      "ponyo",
+      "kiki",
+      "porco",
+      "heron",
     ],
     // Pixels, percent and pixels, as strings like every other option. The
     // sliders in newtab.html must use the same steps.
