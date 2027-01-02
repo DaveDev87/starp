@@ -329,27 +329,20 @@
             }
 
             /* ---------- Shape ----------
-               Corner radii: all zero in the default "brutalist" shape. The rules
-               that use them are together at the end of this stylesheet.
+               Corner radii, all scaled from --radius (0-32, set by settings.js):
+               the radius of a card in pixels. At 0 every corner is square, the
+               "brutalist" look. The rules that use them are together at the end
+               of this stylesheet.
                --arm-rest: length of the add buttons' brackets, longer when they
-               have to reach around a curve. */
+               have to reach around a curve, but never so long that they meet. */
             :root {
-                --r-card: 0px;
-                --r-item: 0px;
-                --r-control: 0px;
-                --r-inner: 0px;
-                --r-pill: 0px;
-                --r-letter: 0px;
-                --arm-rest: 12px;
-            }
-            :root[data-shape="rounded"] {
-                --r-card: 18px;
-                --r-item: 14px;
-                --r-control: 10px;
-                --r-inner: 7px;
-                --r-pill: 999px;
-                --r-letter: 24%;
-                --arm-rest: 20px;
+                --r-card: calc(var(--radius, 0) * 1px);
+                --r-item: calc(var(--r-card) * 0.78);
+                --r-control: calc(var(--r-card) * 0.56);
+                --r-inner: calc(var(--r-card) * 0.39);
+                --r-pill: var(--r-card);
+                --r-letter: calc(var(--radius, 0) * 1.33%);
+                --arm-rest: min(max(12px, var(--r-card) + 2px), 38%);
             }
 
             /* ---------- Size tokens (favorites: --f-*, tiles: --t-*) ---------- */
@@ -2029,7 +2022,7 @@
             }
             /* The add buttons' brackets, as arcs: a full border seen through a
                window in each corner. The windows grow like the straight arms. */
-            :root[data-shape="rounded"] .add-btn::before {
+            :root[data-rounded] .add-btn::before {
                 border: 1px solid currentcolor;
                 border-radius: inherit;
                 background: none;
@@ -2218,24 +2211,23 @@
                                 >
                             </div>
                         </fieldset>
-                        <fieldset class="group">
-                            <legend>Shape</legend>
-                            <div class="seg">
-                                <label
-                                    ><input
-                                        type="radio"
-                                        name="shape"
-                                        value="brutalist"
-                                    /><span>Brutalist</span></label
-                                ><label
-                                    ><input
-                                        type="radio"
-                                        name="shape"
-                                        value="rounded"
-                                    /><span>Rounded</span></label
-                                >
-                            </div>
-                        </fieldset>
+                        <div class="group">
+                            <label class="range-label" for="radius"
+                                >Roundness<output id="radius-value" for="radius"
+                                    >Brutalist</output
+                                ></label
+                            >
+                            <input
+                                id="radius"
+                                class="range"
+                                type="range"
+                                name="radius"
+                                min="0"
+                                max="32"
+                                step="2"
+                                value="0"
+                            />
+                        </div>
                         <div class="group">
                             <label class="range-label" for="transparency"
                                 >Transparency<output

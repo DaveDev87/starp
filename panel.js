@@ -6,12 +6,16 @@
 
   const panel = document.getElementById("settings");
 
+  const radius = document.getElementById("radius");
+  const radiusValue = document.getElementById("radius-value");
   const transparency = document.getElementById("transparency");
   const transparencyValue = document.getElementById("transparency-value");
   const blur = document.getElementById("blur");
   const blurValue = document.getElementById("blur-value");
 
   function showSurfaces(s) {
+    radius.value = s.radius;
+    radiusValue.textContent = s.radius === "0" ? "Brutalist" : `${s.radius}px`;
     transparency.value = s.transparency;
     transparencyValue.textContent = `${s.transparency}%`;
     blur.value = s.blur;
@@ -26,7 +30,11 @@
   // chrome.storage.sync's write limits.
   panel.addEventListener("input", (e) => {
     if (e.target.type !== "range") return;
-    const s = { transparency: transparency.value, blur: blur.value };
+    const s = {
+      radius: radius.value,
+      transparency: transparency.value,
+      blur: blur.value,
+    };
     showSurfaces(s);
     Starp.applySurfaces(s);
   });
